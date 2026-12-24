@@ -333,7 +333,7 @@ function visuals(dt) {
     if (!day && r > -60 && r < 650) {
       const m = c.m, k = 1 + clamp(Math.abs(r) / 160) * 1.6;
       if (r < 260) { fleet.light(fleet.M, 0, m.noseZ - 7, 5.5, 15, .30, .27, .21); fleet.light(fleet.M, 0, m.tailZ + 1.7, 3.2, 4, c.brk ? .55 : .14, .01, .008); if (wetN) for (const x of [-1, 1]) { fleet.light(fleet.M, x * m.lightX, m.tailZ + 4.5, .7, 10, c.brk ? 1.6 : .5, .02, .015); if (c.dir < 0) fleet.light(fleet.M, x * m.lightX, m.noseZ - 6, .8, 13, 1.3, 1.2, .95); } }
-      for (const x of [-1, 1]) { const f = c.dir < 0; glows.add(tmp2.set(x * m.lightX, f ? m.headY : m.tailY, (f ? m.noseZ - .1 : m.tailZ + .12)).applyMatrix4(fleet.M), ...(f ? [2.6, 2.4, 2.0] : c.brk ? [2.6, .12, .06] : [.9, .04, .02]), (f ? 1.5 : .8) * k); }
+      for (const x of [-1, 1]) { const f = c.dir < 0; glows.add(tmp2.set(x * m.lightX, f ? m.headY : m.tailY, (f ? m.noseZ - .1 : m.tailZ + .12)).applyMatrix4(fleet.M), ...(f ? [2.6, 2.4, 2.0] : c.brk ? [2.6, .12, .06] : [.9, .04, .02]), (f ? 1.2 : .8) * k); }
     }
   }
   const inC = camMode === 0;
@@ -346,7 +346,9 @@ function visuals(dt) {
   glows.u.uPx.value = px; glows.end(); fleet.end();
   // Yol farı ve lamba havuzları (yol gölgelendiricisinde)
   const hi = (hl ? 1 : 0) * (atm.night ? 1 : atm.dusk ? .35 : .12) + (P.flash > 0 ? .9 : 0) + tun * .3; wet.uHL.value.set(P.s % 1000, P.d, Math.tan(P.psi + P.slide), hi); wet.uLP.value = atm.night && run.th.lamps ? 1 : 0;
-  spot.intensity = hi * 150; tmp.set(0, 1.5, -mdl.L / 2 + .4).applyMatrix4(carM); spot.position.copy(tmp); spot.target.position.copy(tmp2.set(0, .6, -40).applyMatrix4(carM));
+  // Far, yakındaki aracı patlatmasın: şiddet, ışık konisindeki en yakın yüzeye göre kısılır (yol farı ayrı hesaplandığı için yol aydınlık kalır)
+  let yk = 60; for (const c of run.cars) { const g = c.s - P.s - (c.L + mdl.L) / 2; if (g > -c.L && g < yk && Math.abs(c.d - P.d) < 1.8 + c.W / 2 + Math.max(g, 0) * .45) yk = Math.max(g, 1); }
+  spot.intensity = damp(spot.intensity, Math.min(hi * 150, 1.05 * (yk + .4) ** 1.35), 14, dt); tmp.set(0, 1.5, -mdl.L / 2 + .4).applyMatrix4(carM); spot.position.copy(tmp); spot.target.position.copy(tmp2.set(0, .6, -40).applyMatrix4(carM));
   // Kameralar
   const lk = look; if (!lk.drag) { lk.tx = damp(lk.tx, 0, 2.2, dt); lk.ty = damp(lk.ty, 0, 2.2, dt); } lk.x = damp(lk.x, lk.tx, 12, dt); lk.y = damp(lk.y, lk.ty, 12, dt);
   const fov = (camMode === 2 ? 56 : W / H > 1.9 ? 56 : 61) + clamp(P.v / 85) * 7 + P.nit * 6; cam.fov = damp(cam.fov, fov, 5, dt); cam.updateProjectionMatrix(); cock.cam.fov = cam.fov; cock.cam.updateProjectionMatrix();
