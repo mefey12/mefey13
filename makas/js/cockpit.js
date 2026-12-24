@@ -51,17 +51,17 @@ export class Cockpit {
   build(spec, model, paintMat, mirrorTex) {
     this.spec = spec; this.accent = '#' + new THREE.Color(spec.ic).getHexString();
     this.body.traverse((o) => { if (o.geometry && !o.userData.keep) o.geometry.dispose(); }); this.body.clear();
-    const { leather, crack } = sharedTex(), sport = ['coupe', 'super'].includes(spec.shape), G = this.body;
+    const { leather, crack } = sharedTex(), sport = !!spec.sport, G = this.body;
     const soft = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, normalMap: leather, normalScale: new THREE.Vector2(.28, .28), envMapIntensity: .32 });
     const hard = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .38, metalness: .1, envMapIntensity: .5, side: THREE.DoubleSide });
     const chrome = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .24, metalness: .95, envMapIntensity: .9 });
-    const S = new Geo(), H = new Geo(), K = new Geo(), acc = spec.ic, dk = 0x1b1c1f, md = 0x26282c;
+    const S = new Geo(), H = new Geo(), K = new Geo(), acc = spec.ic, lx = spec.lux, dk = 0x1b1c1f, md = lx || 0x26282c, st = lx || dk;
     // Ön göğüs
     const prof = [[-1.24, .84], [-1.12, .868], [-.96, .888], [-.80, .905], [-.71, .905], [-.668, .892], [-.655, .865], [-.665, .835], [-.685, .78], [-.70, .70], [-.715, .67], [-.74, .60], [-.80, .46]];
     const xs = range(-.80, .80, 48), vs = prof.map((_, i) => i);
     const dash = (x, v) => { const [z, y] = prof[v], hump = v > 2 && v < 8 ? .022 * Math.exp(-(((x + .37) / .215) ** 6)) : 0, side = Math.max(0, Math.abs(x) - .6); return [x, y + hump - side * .06, z - side * side * 1.6 + (x > -.1 && v > 6 ? -.012 : 0)]; };
     const o = surface(xs, vs, dash, { center: [0, .55, -1.05], cls: (x, v) => (x > -.575 && x < -.165 && v > 7 && v < 9.6) ? '' : v > 9 && v < 10 ? 'acc' : v > 10 ? 'lo' : 'top' });
-    S.raw(o.top, dk); S.raw(o.lo, 0x141517); H.raw(o.acc, acc);
+    S.raw(o.top, dk); S.raw(o.lo, lx ? new THREE.Color(lx).multiplyScalar(.7).getHex() : 0x141517); H.raw(o.acc, lx ? 0x5a3018 : acc);
     // Gösterge yuvası
     H.box(-.37, .765, -.80, .42, .20, .01, 0x050506); for (const s of [-1, 1]) H.box(-.37 + s * .206, .765, -.735, .008, .19, .14, 0x0c0c0e);
     H.box(-.37, .672, -.735, .42, .008, .14, 0x0c0c0e); H.box(-.37, .858, -.735, .42, .008, .14, 0x0c0c0e);
@@ -74,7 +74,7 @@ export class Cockpit {
     K.add(new RoundedBoxGeometry(.292, .176, .014, 3, .006), 0x33363b, mat(.045, .962, -.655, -.12, -.20));
     H.box(.045, .78, -.668, .26, .035, .012, 0x111214, -.14); for (let i = 0; i < 6; i++) K.add(new RoundedBoxGeometry(.034, .016, .01, 1, .003), 0x4a4e54, mat(-.055 + i * .04, .78, -.660, -.14));
     S.add(new RoundedBoxGeometry(.25, .30, .95, 3, .03), dk, mat(.02, .44, -.25, .06)); H.add(new RoundedBoxGeometry(.18, .012, .5, 2, .005), 0x0b0b0d, mat(.02, .60, -.32, .06));
-    if (spec.shape === 'ev') K.add(new THREE.CylinderGeometry(.03, .034, .022, 24), 0xaab0b6, mat(.02, .62, -.30)); else {
+    if (spec.ev) K.add(new THREE.CylinderGeometry(.03, .034, .022, 24), 0xaab0b6, mat(.02, .62, -.30)); else {
       K.add(new THREE.CylinderGeometry(.007, .009, .12, 10), 0x9da3a9, mat(.02, .665, -.30, .15)); S.add(new THREE.SphereGeometry(.027, 16, 12), 0x17181a, mat(.02, .735, -.29, 0, 0, 0, 1, 1.25, 1)); K.add(new THREE.TorusGeometry(.024, .003, 8, 20), acc, mat(.02, .72, -.29, Math.PI / 2));
     }
     // Kapılar
@@ -93,8 +93,8 @@ export class Cockpit {
     // Koltuklar
     for (const x of [-.37, .39]) {
       const z = x < 0 ? .30 : .12;
-      S.add(new RoundedBoxGeometry(.46, .15, .50, 4, .05), dk, mat(x, .44, z - .28)); for (const s of [-1, 1]) S.add(new RoundedBoxGeometry(.09, .2, .48, 4, .04), acc, mat(x + s * .21, .47, z - .28));
-      S.add(new RoundedBoxGeometry(.44, .62, .13, 4, .05), dk, mat(x, .82, z + .10, .2)); for (const s of [-1, 1]) S.add(new RoundedBoxGeometry(.09, .52, .17, 4, .04), acc, mat(x + s * .20, .80, z + .05, .2)); S.add(new RoundedBoxGeometry(.24, .16, .10, 4, .04), dk, mat(x, 1.22, z + .2, .2));
+      S.add(new RoundedBoxGeometry(.46, .15, .50, 4, .05), st, mat(x, .44, z - .28)); for (const s of [-1, 1]) S.add(new RoundedBoxGeometry(.09, .2, .48, 4, .04), acc, mat(x + s * .21, .47, z - .28));
+      S.add(new RoundedBoxGeometry(.44, .62, .13, 4, .05), st, mat(x, .82, z + .10, .2)); for (const s of [-1, 1]) S.add(new RoundedBoxGeometry(.09, .52, .17, 4, .04), acc, mat(x + s * .20, .80, z + .05, .2)); S.add(new RoundedBoxGeometry(.24, .16, .10, 4, .04), dk, mat(x, 1.22, z + .2, .2));
     }
     // Ön cam altı
     H.box(0, .845, -1.18, 1.5, .02, .12, 0x060607);
@@ -165,8 +165,8 @@ export class Cockpit {
   }
 
   drawGauge(st) {
-    const c = this.gau, g = c.getContext('2d'), W = c.width, H = c.height, sp = this.spec, ev = sp.shape === 'ev', acc = this.accent;
-    const A0 = Math.PI * .78, A1 = Math.PI * 2.22, max = Math.ceil((sp.vmax + 12) / 20) * 20, rmax = Math.ceil(sp.red / 1000) + 1;
+    const c = this.gau, g = c.getContext('2d'), W = c.width, H = c.height, sp = this.spec, ev = !!sp.ev, acc = this.accent;
+    const A0 = Math.PI * .78, A1 = Math.PI * 2.22, stp = sp.vmax > 360 ? 40 : 20, max = Math.ceil((sp.vmax + 12) / stp) * stp, rmax = Math.ceil(sp.red / 1000) + 1;
     const dial = (g, cx, cy, r, n, lab, red) => {
       const bg = g.createRadialGradient(cx, cy, r * .2, cx, cy, r * 1.05); bg.addColorStop(0, '#15181d'); bg.addColorStop(.85, '#0a0c0f'); bg.addColorStop(1, '#23272d');
       g.fillStyle = bg; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); g.strokeStyle = '#3d434b'; g.lineWidth = 3; g.stroke();
@@ -177,7 +177,7 @@ export class Cockpit {
     };
     if (!this.dial) {
       const b = this.dial = document.createElement('canvas'); b.width = W; b.height = H; const q = b.getContext('2d'); q.fillStyle = '#050608'; q.fillRect(0, 0, W, H);
-      const n = max / 20; dial(q, 212, 200, 190, n, (i) => (n > 12 && i % 2) ? null : i * 20);
+      const n = max / stp; dial(q, 212, 200, 190, n, (i) => (n > 12 && i % 2) ? null : i * stp);
       ev ? dial(q, 812, 200, 190, 10, (i) => i * 10) : dial(q, 812, 200, 190, rmax, (i) => i, (sp.red / 1000) / rmax);
       q.fillStyle = '#8c949c'; q.font = `500 22px ${FONT}`; q.textAlign = 'center'; q.fillText('km/sa', 212, 318); q.fillText(ev ? '% güç' : 'x1000 dev/dk', 812, 318);
     }

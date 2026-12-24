@@ -7,6 +7,8 @@
 <meta name="description" content="Direksiyon koltuğundan trafikte makas atılan, tarayıcıda çalışan 3D araba oyunu.">
 <meta name="theme-color" content="#17191b">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Makas"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="ikon/ikon-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f5c518'/%3E%3Cpath d='M7 26 13 6h3l-6 20zM17 26 23 6h3l-6 20z' fill='%2314171a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
@@ -22,7 +24,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--line);outline-o
 button:disabled{opacity:.45;cursor:default}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .ov{position:fixed;inset:0;display:none}
-[data-s=menu] #menu,[data-s=run] #hud,[data-s=load] #load,[data-s=pause] #pause,[data-s=end] #end{display:flex}
+[data-s=menu] #menu,[data-s=run] #hud,[data-s=load] #load,[data-s=pause] #pause,[data-s=end] #end,[data-s=yon] #yon{display:flex}
 #load{align-items:center;justify-content:center;background:#17191b;font-size:1.2rem;padding:2rem;text-align:center}
 .cta{background:var(--line);color:var(--ink);font-weight:800;font-stretch:112%;font-size:1.15rem;padding:.7em 1.5em;border-radius:4px;min-height:48px}
 .cta:hover:not(:disabled){background:#ffd63d}
@@ -93,14 +95,24 @@ nav button[aria-selected=true]{color:var(--chalk);border-color:var(--line)}
 @media(pointer:coarse){.touch{display:block}.br{bottom:auto;top:10px}.trr{right:auto;left:calc(var(--e) + 104px)}.trr .ib{padding:0 .6em;min-width:44px}}
 .tb{position:absolute;display:grid;place-items:center;border-radius:12px;background:rgba(20,23,26,.42);border:2px solid rgba(241,239,232,.34);color:var(--chalk);font-weight:700;touch-action:none}
 .tb.on{background:rgba(245,197,24,.55);border-color:var(--line)}.tb svg{width:38px;height:38px}
-.tL{left:var(--e);bottom:18px;width:88px;height:96px}.tR{left:calc(var(--e) + 98px);bottom:18px;width:88px;height:96px}
-.tG{right:var(--er);bottom:18px;width:78px;height:124px}.tB{right:calc(var(--er) + 88px);bottom:18px;width:88px;height:86px}
-.tN{right:calc(var(--er) + 88px);bottom:114px;width:88px;height:48px}.tH{left:var(--e);bottom:124px;width:70px;height:44px}
-.tilt .tL,.tilt .tR{display:none}.gaz .tG{display:none}.gaz .tB{right:var(--er);height:112px}.gaz .tN{right:var(--er);bottom:140px}
+/* Yönlendirme sol yanda, pedallar sağda; .solak ile yer değiştirir */
+.touch{--y:var(--e);--p:var(--er)}
+.tL,.tR,.tH,#dir{left:var(--yo,var(--y));right:auto}.tG,.tB,.tN{right:var(--po,var(--p));left:auto}
+.solak .tL,.solak .tR,.solak .tH,.solak #dir{right:var(--yo,var(--er));left:auto}.solak .tG,.solak .tB,.solak .tN{left:var(--po,var(--e));right:auto}
+.tL,.tR{bottom:18px;width:94px;height:104px}.tR{--yo:calc(var(--y) + 104px)}.solak .tL{--yo:calc(var(--er) + 104px)}.solak .tR{--yo:var(--er)}
+.tG,.tB,.tN{background:rgba(20,23,26,.8)}.tG.on,.tB.on,.tN.on{background:rgba(245,197,24,.7)}.tG{bottom:18px;width:80px;height:128px}.tB{--po:calc(var(--p) + 90px);bottom:18px;width:88px;height:88px}.tN{--po:calc(var(--p) + 90px);bottom:116px;width:88px;height:48px}
+.tH{bottom:132px;width:70px;height:42px}
+.gaz .tG{display:none}.gaz .tB{--po:var(--p);height:112px}.gaz .tN{--po:var(--p);bottom:140px}
+#dir,#kay{display:none;touch-action:none}#hud #dir,#hud #kay{pointer-events:auto}
+#dir{position:absolute;bottom:14px;width:min(184px,50vh);height:min(184px,50vh)}#dir svg{width:100%;height:100%;display:block;transform:rotate(var(--a,0deg));filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+#kay{position:absolute;left:0;bottom:0;top:74px;width:46%}.solak #kay{left:auto;right:0}
+#kay i{position:absolute;left:30%;top:68%;width:128px;height:56px;margin:-28px 0 0 -64px;border-radius:28px;border:2px solid rgba(241,239,232,.34);background:rgba(20,23,26,.35)}#kay i::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;background:rgba(241,239,232,.75);transform:translateX(var(--x,0))}#kay.on i::after{background:var(--line)}
+[data-yon=teker] #dir,[data-yon=kaydir] #kay{display:block}[data-yon=teker] :is(.tL,.tR),[data-yon=kaydir] :is(.tL,.tR),[data-yon=egim] :is(.tL,.tR){display:none}
+[data-yon=teker] .tH{bottom:calc(min(184px,50vh) + 22px)}[data-yon=kaydir] .tH,[data-yon=egim] .tH{bottom:18px}
 
 .dlg{align-items:center;justify-content:center;background:rgba(12,14,16,.62)}
 .dlg>div{background:var(--ink);border-radius:8px;border-top:6px solid var(--line);padding:clamp(14px,3vh,26px) clamp(18px,3vw,32px);width:min(470px,92vw);max-height:96vh;overflow:auto;touch-action:pan-y}
-.dlg h2{font-size:clamp(1.5rem,4vw,2.2rem);font-weight:800;font-stretch:110%;line-height:1.05}
+.dlg h3{font-size:1rem;margin:1em 0 .4em}.dlg .ops{grid-template-columns:1fr 1fr}.dlg h2{font-size:clamp(1.5rem,4vw,2.2rem);font-weight:800;font-stretch:110%;line-height:1.05}
 #endS{color:var(--line);font-weight:700;font-size:1.1rem;margin-bottom:.5em}
 #endL{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}#endL div{display:flex;justify-content:space-between;gap:8px;padding:.3em 0;border-bottom:1px solid rgba(241,239,232,.14)}#endL span{color:var(--mute)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
@@ -133,6 +145,7 @@ nav button[aria-selected=true]{color:var(--chalk);border-color:var(--line)}
     <div class="side">
       <button class="ar" id="cPrev" aria-label="Önceki araç"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
       <button class="ar" id="cNext" aria-label="Sonraki araç"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="sec" id="cDene">60 sn dene</button>
       <button class="cta" id="cGo"></button>
     </div>
   </section>
@@ -148,9 +161,11 @@ nav button[aria-selected=true]{color:var(--chalk);border-color:var(--line)}
   <section id="t-gorev" hidden><div class="scroll" id="mList"></div></section>
   <section id="t-ayar" hidden>
     <div class="scroll">
+      <div id="sYonW"><h2>Telefonda yönlendirme</h2><div class="ops" id="sYon"></div><h2>Yönlendirme hangi yanda</h2><div class="ops n" id="sSag"></div></div>
+      <h2>Araba çevikliği</h2><div class="ops n" id="sCev"></div>
+      <div id="sKur"><h2>Telefona kur</h2><p style="margin-bottom:8px">Oyun ana ekranda uygulama gibi durur, tam ekran ve internetsiz açılır.</p><button class="sec" id="bKur">Ana ekrana ekle</button><p id="kurNot" class="kb" hidden>Android: tarayıcı menüsünden "Ana ekrana ekle" veya "Uygulamayı yükle". iPhone: Safari'de Paylaş, sonra "Ana Ekrana Ekle".</p></div>
       <h2>Grafik kalitesi</h2><div class="ops n" id="sTier"></div>
       <h2>Direksiyon desteği</h2><div class="ops n" id="sAs"></div>
-      <div id="sTiltW"><h2>Telefonda direksiyon</h2><div class="ops n" id="sTilt"></div></div>
       <h2>Gaz</h2><div class="ops n" id="sGaz"></div>
       <h2>Vites</h2><div class="ops n" id="sGear"></div>
       <h2>Trafik</h2><div class="ops n" id="sDens"></div>
@@ -168,6 +183,8 @@ nav button[aria-selected=true]{color:var(--chalk);border-color:var(--line)}
   <div id="toast" role="status"><b></b><span></span></div>
   <div class="br"><div><span id="spd">0</span><span id="gear"></span></div><div class="mt"><span>nitro</span><i><u id="nit"></u></i><span>gövde</span><i><u id="hp"></u></i></div></div>
   <div class="touch">
+    <div id="kay" aria-label="Yönlendirme alanı"><i></i></div>
+    <div id="dir" role="slider" aria-label="Direksiyon" aria-valuenow="0"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="rgba(20,23,26,.35)" stroke="#f1efe8" stroke-width="9" stroke-opacity=".82"/><path d="M12 46h28l5 12h10l5-12h28M50 58v32" fill="none" stroke="#f1efe8" stroke-opacity=".82" stroke-width="8"/><path d="M44 8.5h12" stroke="#f5c518" stroke-width="9"/></svg></div>
     <button class="tb tH" data-t="h">Korna</button>
     <button class="tb tL" data-t="l" aria-label="Sola"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <button class="tb tR" data-t="r" aria-label="Sağa"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
@@ -175,7 +192,8 @@ nav button[aria-selected=true]{color:var(--chalk);border-color:var(--line)}
   </div>
 </div>
 
-<div id="pause" class="ov dlg"><div><h2>Mola</h2><div class="row"><button class="cta" id="pGo">Devam et</button><button class="sec" id="pRe">Baştan başla</button><button class="sec" id="pMenu">Garaja dön</button></div></div></div>
+<div id="pause" class="ov dlg"><div><h2>Mola</h2><div class="row"><button class="cta" id="pGo">Devam et</button><button class="sec" id="pRe">Baştan başla</button><button class="sec" id="pMenu">Garaja dön</button></div><div id="pYonW"><h3>Yönlendirme</h3><div class="ops" id="pYon"></div></div></div></div>
+<div id="yon" class="ov dlg"><div><h2>Nasıl sürmek istersin?</h2><p style="margin:.3em 0 .8em">Sonra Ayarlar'dan ya da mola ekranından değiştirebilirsin.</p><div class="ops" id="yOps"></div><p id="yNot" role="status" style="margin-top:.6em;color:#f5c518"></p></div></div>
 <div id="end" class="ov dlg"><div><h2 id="endT"></h2><p id="endS"></p><div id="endL"></div><div class="row"><button class="cta" id="endRe">Tekrar sür</button><button class="cta" id="endNext" hidden>Sonraki görev</button><button class="sec" id="endMenu">Garaja dön</button></div></div></div>
 <div id="load" class="ov"><p>Yol hazırlanıyor</p></div>
 <div id="rot">Oyun yatay ekranda oynanır. Telefonu yan çevir.</div>

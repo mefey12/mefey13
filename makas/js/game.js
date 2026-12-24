@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, damp, smooth, rng, noise1, Geo, canvasTex } from './util.js';
 import { World, THEMES, LANE, HALF, MEDIAN, wet } from './road.js';
-import { PLAYER_CARS, TRAFFIC, model, wheelGeometry, lampMaterial } from './cars.js';
+import { PLAYER_CARS, TRAFFIC, model, wheelGeometry, wheelGeometryLow, lampMaterial } from './cars.js';
 import { Cockpit } from './cockpit.js';
 import { Sky, Pipeline, Precip, Glows, Particles, atmosphere, TIMES, WEATHER } from './fx.js';
 import { Sound } from './audio.js';
@@ -11,9 +11,10 @@ const tr = (n) => Math.round(n).toLocaleString('tr-TR');
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 
 /* ================= Kayıt ================= */
-const DEF = { cash: 1500, owned: ['serce'], car: 'serce', renk: {}, up: {}, done: {}, best: {}, sel: { mod: 'sonsuz', map: 'otoyol', time: 'gunduz', wx: 'acik' }, set: { tier: 'oto', vol: .8, assist: 1, tilt: false, manual: false, dens: 1, cam: 0, gaz: false } };
+const DEF = { cash: 1500, owned: ['serce'], car: 'serce', renk: {}, up: {}, done: {}, best: {}, sel: { mod: 'sonsuz', map: 'otoyol', time: 'gunduz', wx: 'acik' }, set: { tier: 'oto', vol: .8, assist: 1, yon: '', cev: 1, sag: false, manual: false, dens: 1, cam: 0, gaz: false } };
 let save = structuredClone(DEF);
 try { const s = JSON.parse(localStorage.getItem('makas1') || 'null'); if (s) save = { ...save, ...s, set: { ...save.set, ...s.set }, sel: { ...save.sel, ...s.sel } }; } catch { save = structuredClone(DEF); }
+if (save.set.tilt) { save.set.yon = 'egim'; } delete save.set.tilt;
 const store = () => { try { localStorage.setItem('makas1', JSON.stringify(save)); } catch (e) { console.warn('Kayıt yazılamadı', e); } };
 
 const TIERS = {
@@ -56,40 +57,41 @@ function resize() {
 }
 
 /* ================= Trafik filosu ================= */
-const CAP = 14, WCAP = 260;
+const CAP = 12, CAPL = 26, WCAP = 130, WCAPL = 420, AOC = 90, POOLC = 260, NEAR_LOD = TOUCH ? 26 : 48;
 class Fleet {
   constructor() {
     this.g = new THREE.Group(); scene.add(this.g); this.t = {};
     const pm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .30, metalness: .25 }), tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .25 }), gm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .06, metalness: .2, envMapIntensity: 1.2 }), lm = lampMaterial(true);
-    for (const { shape } of TRAFFIC) {
-      const m = model(shape), mk = (geo, mat, sh) => { const I = new THREE.InstancedMesh(geo, mat, CAP); I.frustumCulled = false; I.castShadow = sh; I.receiveShadow = sh; I.count = 0; this.g.add(I); return I; };
-      const lamp = m.lamp.clone(), il = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4); lamp.setAttribute('iLamp', il);
-      const e = this.t[shape] = { m, il, a: [mk(m.paint, pm, true), mk(m.trim, tm, true), mk(m.glass, gm, false), mk(lamp, lm, false)], n: 0 };
-      for (let i = 0; i < CAP; i++) e.a[0].setColorAt(i, new THREE.Color(1, 1, 1));
+    for (const { shape } of TRAFFIC) for (const lo of [false, true]) {
+      const cap = lo ? CAPL : CAP, m = model(shape, lo), mk = (geo, mat, sh) => { const I = new THREE.InstancedMesh(geo, mat, cap); I.frustumCulled = false; I.castShadow = sh; I.receiveShadow = sh; I.count = 0; this.g.add(I); return I; };
+      const lamp = m.lamp.clone(), il = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); lamp.setAttribute('iLamp', il);
+      const e = this.t[shape + (lo ? '~' : '')] = { m, il, cap, a: [mk(m.paint, pm, true), mk(m.trim, tm, true), mk(m.glass, gm, false), mk(lamp, lm, false)], n: 0 };
+      for (let i = 0; i < cap; i++) e.a[0].setColorAt(i, new THREE.Color(1, 1, 1));
     }
     this.wm = new THREE.InstancedMesh(wheelGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .45 }), WCAP); this.wm.frustumCulled = false; this.wm.castShadow = true; this.g.add(this.wm);
+    this.wl = new THREE.InstancedMesh(wheelGeometryLow(), this.wm.material, WCAPL); this.wl.frustumCulled = false; this.g.add(this.wl);
     const ao = canvasTex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 18, 64, 64, 64); r.addColorStop(0, 'rgba(0,0,0,.85)'); r.addColorStop(.6, 'rgba(0,0,0,.45)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
     const plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    this.ao = new THREE.InstancedMesh(plane, new THREE.MeshBasicMaterial({ map: ao, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 60);
+    this.ao = new THREE.InstancedMesh(plane, new THREE.MeshBasicMaterial({ map: ao, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), AOC);
     const pool = canvasTex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, '#fff'); r.addColorStop(.35, '#777'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
-    this.pool = new THREE.InstancedMesh(plane, new THREE.MeshBasicMaterial({ map: pool, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 120);
-    for (let i = 0; i < 120; i++) this.pool.setColorAt(i, new THREE.Color(0, 0, 0));
+    this.pool = new THREE.InstancedMesh(plane, new THREE.MeshBasicMaterial({ map: pool, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), POOLC);
+    for (let i = 0; i < POOLC; i++) this.pool.setColorAt(i, new THREE.Color(0, 0, 0));
     for (const o of [this.ao, this.pool]) { o.frustumCulled = false; o.renderOrder = 2; this.g.add(o); }
     this.M = new THREE.Matrix4(); this.M2 = new THREE.Matrix4(); this.W = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.v = new THREE.Vector3(); this.one = new THREE.Vector3(1, 1, 1); this.c = new THREE.Color();
   }
-  begin() { for (const k in this.t) this.t[k].n = 0; this.nw = this.na = this.np = 0; }
-  add(v, M, day) {
-    const e = this.t[v.shape], i = e.n; if (i >= CAP) return; e.n++;
+  begin() { for (const k in this.t) this.t[k].n = 0; this.nw = this.nl = this.na = this.np = 0; }
+  add(v, M, day, r) {
+    let lo = r > NEAR_LOD || r < -NEAR_LOD * .5, e = this.t[v.shape + (lo ? '~' : '')]; if (!lo && e.n >= e.cap) { lo = true; e = this.t[v.shape + '~']; } const i = e.n; if (i >= e.cap) return; e.n++;
     for (const a of e.a) a.setMatrixAt(i, M); e.a[0].setColorAt(i, v.color);
     const bl = v.blink; e.il.setXYZW(i, day ? .25 : 3.2, v.brk ? (day ? 2.6 : 3.4) : day ? .12 : .75, v.sig < 0 || v.haz ? bl * 2.6 : 0, v.sig > 0 || v.haz ? bl * 2.6 : 0);
-    for (const w of e.m.wheels) { if (this.nw >= WCAP) break; this.M2.makeTranslation(w.x, w.r, w.z); if (w.x < 0) this.M2.multiply(FLIP); this.M2.multiply(this.W.makeRotationX((w.x < 0 ? 1 : -1) * v.roll / w.r)); this.M2.scale(this.v.set(w.w, w.r, w.r)); this.wm.setMatrixAt(this.nw++, this.M2.premultiply(M)); }
+    if (r < 260) for (const w of e.m.wheels) { if (lo ? this.nl >= WCAPL : this.nw >= WCAP) break; this.M2.makeTranslation(w.x, w.r, w.z); if (w.x < 0) this.M2.multiply(FLIP); this.M2.multiply(this.W.makeRotationX((w.x < 0 ? 1 : -1) * v.roll / w.r)); this.M2.scale(this.v.set(w.w, w.r, w.r)); this.M2.premultiply(M); if (lo) this.wl.setMatrixAt(this.nl++, this.M2); else this.wm.setMatrixAt(this.nw++, this.M2); }
     this.shade(M, e.m.W * 1.25, e.m.L * 1.12);
   }
-  shade(M, w, l) { if (this.na < 60) this.ao.setMatrixAt(this.na++, this.M2.makeScale(w, 1, l).setPosition(0, .025, 0).premultiply(M)); }
-  light(M, x, z, w, l, r, g, b) { if (this.np >= 120) return; this.pool.setMatrixAt(this.np, this.M2.makeScale(w, 1, l).setPosition(x, .04, z).premultiply(M)); this.pool.setColorAt(this.np++, this.c.setRGB(r, g, b)); }
+  shade(M, w, l) { if (this.na < AOC) this.ao.setMatrixAt(this.na++, this.M2.makeScale(w, 1, l).setPosition(0, .025, 0).premultiply(M)); }
+  light(M, x, z, w, l, r, g, b) { if (this.np >= POOLC) return; this.pool.setMatrixAt(this.np, this.M2.makeScale(w, 1, l).setPosition(x, .04, z).premultiply(M)); this.pool.setColorAt(this.np++, this.c.setRGB(r, g, b)); }
   end() {
     for (const k in this.t) { const e = this.t[k]; for (const a of e.a) { a.count = e.n; a.visible = e.n > 0; a.instanceMatrix.needsUpdate = true; } e.a[0].instanceColor.needsUpdate = true; e.il.needsUpdate = true; }
-    this.wm.count = this.nw; this.wm.instanceMatrix.needsUpdate = true; this.ao.count = this.na; this.ao.instanceMatrix.needsUpdate = true; this.pool.count = this.np; this.pool.visible = this.np > 0; this.pool.instanceMatrix.needsUpdate = true; this.pool.instanceColor.needsUpdate = true;
+    this.wm.count = this.nw; this.wm.instanceMatrix.needsUpdate = true; this.wl.count = this.nl; this.wl.instanceMatrix.needsUpdate = true; this.ao.count = this.na; this.ao.instanceMatrix.needsUpdate = true; this.pool.count = this.np; this.pool.visible = this.np > 0; this.pool.instanceMatrix.needsUpdate = true; this.pool.instanceColor.needsUpdate = true;
   }
 }
 const FLIP = new THREE.Matrix4().makeRotationY(Math.PI);
@@ -147,7 +149,7 @@ const MIS = [
 
 let world = null, atm = null, run = null, state = 'menu', spec = PLAYER_CARS[0], mdl = null, last = 0, T = 0, frame = 0;
 const P = {}, inp = { steer: 0, thr: 0, brk: 0, hb: 0, nit: 0, horn: 0 }, keys = {}, touch = { l: 0, r: 0, g: 0, b: 0, n: 0, h: 0 }, look = { x: 0, y: 0, tx: 0, ty: 0, drag: null };
-let tiltV = 0, camMode = save.set.cam || 0;
+let tiltV = 0, slideV = 0, yon = 'ok', camMode = save.set.cam || 0;
 const NEAR_D = 1.2, tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), carQ = new THREE.Quaternion(), carP = new THREE.Vector3(), carM = new THREE.Matrix4(), eul = new THREE.Euler(0, 0, 0, 'YXZ'), fr = {}, tq = new THREE.Quaternion();
 const upg = (k) => (save.up[spec.id] || {})[k] || 0;
 
@@ -163,8 +165,8 @@ function start(cfg) {
   world = new World(scene, cfg.map, two, (Math.random() * 1e6) | 0, Q); atm = atmosphere(cfg.time, cfg.wx, th);
   const env = sky.set(renderer, atm, th.g[1]); scene.environment = env; cock.scene.environment = env; scene.fog.color.copy(atm.fogColor); scene.fog.density = atm.fog;
   sun.color.copy(atm.sunC); cock.sun.color.copy(atm.sunC); wet.uWet.value = atm.wet; wet.uSnow.value = th.snow ? (atm.snowfall ? 1 : .8) : 0; world.atmos(atm); precip.set(atm);
-  Object.assign(P, { s: 260, d: LANE * .5, v: 17, psi: 0, steer: 0, thr: 0, brk: 0, gear: 2, rpm: 2500, shift: 0, nitro: .5, hp: 1, roll: 0, rx: 0, rz: 0, vrx: 0, vrz: 0, ax: 0, slip: 0, slide: 0, scrape: 0, shake: 0, sig: 0, sigT: 0, lights: atm.lightsOn, flash: 0, hurt: 0, wreck: 0, nit: 0, spinV: 0, aLat: 0 });
-  P.gear = spec.gears === 1 ? 1 : 2;
+  Object.assign(P, { s: 260, d: LANE * .5, v: 22, psi: 0, steer: 0, thr: 0, brk: 0, gear: 2, rpm: 2500, shift: 0, nitro: .5, hp: 1, roll: 0, rx: 0, rz: 0, vrx: 0, vrz: 0, ax: 0, slip: 0, slide: 0, scrape: 0, shake: 0, sig: 0, sigT: 0, lights: atm.lightsOn, flash: 0, hurt: 0, wreck: 0, nit: 0, spinV: 0, aLat: 0 });
+  P.gear = spec.gears === 1 ? 1 : 3;
   run = { cfg, mis: m, two, th, score: 0, dist: 0, s0: P.s, t: 0, near: 0, combo: 0, comboT: 0, maxCombo: 0, top: 0, hiz: 0, ters: 0, time: cfg.mod === 'zaman' ? 42 : 0, cpN: 1, cpS: P.s + 1000, cars: [], end: 0, tick: 0 };
   scene.add(ext.g); cock.build(spec, mdl, paintMat, mirRT.texture);
   world.update(P.s, 99); traffic.fill();
@@ -180,14 +182,14 @@ const traffic = {
   make(s, dir) {
     const L = lanes(run.two, dir), city = run.th.city; let r = Math.random() * 100, tp = TRAFFIC[0]; for (const t of TRAFFIC) { if ((r -= t.w) < 0) { tp = t; break; } }
     const m = model(tp.shape), fastFirst = dir > 0 || !run.two; let li = Math.random() * L.length | 0; if (m.big) li = dir > 0 ? L.length - 1 - (Math.random() < .3 ? 1 : 0) : (Math.random() < .3 ? 1 : 0);
-    const d = L[li]; for (const o of run.cars) if (Math.abs(o.s - s) < (o.L + m.L) / 2 + 12 && Math.abs(o.d - d) < 2.4) return null;
+    const d = L[li]; for (const o of run.cars) if (Math.abs(o.s - s) < (o.L + m.L) / 2 + 11 && Math.abs(o.d - d) < 2.4) return null;
     const left = dir > 0 ? 1 - li / Math.max(1, L.length - 1) : li / Math.max(1, L.length - 1), v0 = lerp(tp.v[0], tp.v[1], Math.random() * .5 + left * .5) * (run.th.snow ? .82 : 1) * (atm.wet > .5 ? .9 : 1);
-    const c = new THREE.Color(m.big ? [0xf0f0ee, 0xc8321f, 0x2a5ea8, 0xe0a51a, 0xf0f0ee][Math.random() * 5 | 0] : city && tp.shape === 'sedan' && Math.random() < .35 ? 0xf2b705 : PAL[Math.random() * PAL.length | 0]);
+    const c = new THREE.Color(m.big ? [0xf0f0ee, 0xc8321f, 0x2a5ea8, 0xe0a51a, 0xf0f0ee][Math.random() * 5 | 0] : city && tp.shape === 'serce' && Math.random() < .35 ? 0xf2b705 : PAL[Math.random() * PAL.length | 0]);
     return { shape: tp.shape, L: m.L, W: m.W, H: m.H, big: m.big, m, s, d, d0: d, d1: d, lt: 1, dir, v: v0, v0, a: 0, color: c, sig: 0, sigT: 0, blink: 0, bt: Math.random(), brk: false, haz: 0, roll: 0, yaw: 0, spin: 0, wait: 2 + Math.random() * 8, passed: s < P.s, hit: 0, rel: 0, care: Math.random() };
   },
-  target() { return Math.round((run.two ? 13 : 19) * save.set.dens * (run.mis ? 1 : 1 + Math.min(.5, run.dist / 9000))); },
-  fill() { for (let i = 0; i < 200 && run.cars.filter((c) => c.dir > 0).length < this.target(); i++) { const c = this.make(P.s + 90 + Math.random() * 700, 1); if (c) run.cars.push(c); } for (let i = 0; i < 100 && run.cars.filter((c) => c.dir < 0).length < this.opp(); i++) { const c = this.make(P.s + 140 + Math.random() * 760, -1); if (c) run.cars.push(c); } },
-  opp() { return Math.round((run.two ? 12 : 9) * save.set.dens); },
+  target() { return Math.round((run.two ? 20 : 34) * save.set.dens * (run.mis ? 1 : 1 + Math.min(.35, run.dist / 9000))); },
+  fill() { for (let i = 0; i < 200 && run.cars.filter((c) => c.dir > 0).length < this.target(); i++) { const c = this.make(P.s + 40 + Math.random() * 690, 1); if (c) run.cars.push(c); } for (let i = 0; i < 100 && run.cars.filter((c) => c.dir < 0).length < this.opp(); i++) { const c = this.make(P.s + 140 + Math.random() * 760, -1); if (c) run.cars.push(c); } },
+  opp() { return Math.round((run.two ? 17 : 15) * save.set.dens); },
   free(c, d) { // hedef şerit boş mu
     for (const o of run.cars) if (o !== c && Math.abs(o.d1 - d) < 2 && o.dir === c.dir) { const g = Math.abs(o.s - c.s) - (o.L + c.L) / 2; if (g < 9 + Math.max(0, (o.s < c.s ? o.v - c.v : c.v - o.v)) * 2.2) return false; }
     const g = Math.abs(P.s - c.s) - (mdl.L + c.L) / 2; if (Math.abs(P.d - d) < 2.6 && g < 7 + (P.s < c.s ? Math.max(0, P.v - c.v) * (c.care < .12 ? .55 : 1.7) : 4)) return false; return true;
@@ -195,8 +197,8 @@ const traffic = {
   change(c, sg, L) { const i = L.findIndex((x) => Math.abs(x - c.d1) < .5), n = L[i + sg]; if (n === undefined || !this.free(c, n)) return false; c.sig = sg; c.sigT = .9; c.next = n; return true; },
   update(dt) {
     const A = run.cars; let nf = 0, nb = 0;
-    for (let i = A.length - 1; i >= 0; i--) { const c = A[i], r = c.s - P.s; if (r < -150 || r > 1050) A.splice(i, 1); else c.dir > 0 ? nf++ : nb++; }
-    if (nf < this.target()) { const c = this.make(P.v < 20 && Math.random() < .5 ? P.s - 130 : P.s + 520 + Math.random() * 420, 1); if (c) { if (c.s < P.s) { c.v0 = Math.max(c.v0, 26); } A.push(c); } }
+    for (let i = A.length - 1; i >= 0; i--) { const c = A[i], r = c.s - P.s; if (r < -130 || r > 960) A.splice(i, 1); else c.dir > 0 ? nf++ : nb++; }
+    for (let k = 0; k < 2 && nf < this.target(); k++) { const c = this.make(P.v < 20 && Math.random() < .5 ? P.s - 110 : P.s + 500 + Math.random() * 300, 1); if (c) { nf++; if (c.s < P.s) { c.v0 = Math.max(c.v0, 26); } A.push(c); } }
     if (nb < this.opp()) { const c = this.make(P.s + 620 + Math.random() * 400, -1); if (c) A.push(c); }
     for (const c of A) {
       let gap = 400, lv = c.v;
@@ -231,7 +233,7 @@ function nearMiss(c, opp, lat) {
   const pts = Math.round((opp ? 220 : 100) * Math.min(run.combo, 10) * (lat < .45 ? 1.5 : 1)); run.score += pts; if (run.cfg.mod === 'zaman') run.time += .6; snd.combo(run.combo);
   toast(run.combo > 1 ? `Makas x${run.combo}` : lat < .45 ? 'Kıl payı' : 'Makas', `+${tr(pts)}`, 1.1, true);
 }
-function damage(k) { if (run.cfg.mod === 'serbest' && !run.mis) return; P.hp = Math.max(0, P.hp - k); P.hurt = Math.min(1, P.hurt + k * 2.2); run.combo = 0; run.comboT = 0; if (P.hp <= 0 && !P.wreck) { P.wreck = 1; run.end = 2.4; snd.crash(1); } }
+function damage(k) { if (run.cfg.mod === 'serbest' && !run.mis) return; P.hp = Math.max(0, P.hp - k); P.hurt = Math.min(1, P.hurt + k * 2.2); run.combo = 0; run.comboT = 0; if (P.hp <= 0 && !P.wreck) { P.wreck = 1; run.end = 1.6; snd.crash(1); } }
 function sparks(x, z, n) { for (let i = 0; i < n; i++) { tmp.set(x, .4 + Math.random() * .5, z + (Math.random() - .5) * 2).applyMatrix4(carM); tmp2.set((Math.random() - .5) * 5, 1 + Math.random() * 3, -P.v * .75 + (Math.random() - .5) * 6).applyQuaternion(carQ); parts.emit(true, tmp, tmp2, { life: .25 + Math.random() * .4, s0: .10, s1: .03, g: 9, drag: .6, c: [9, 4.6, 1.3] }); } }
 function collide(c, ds, over, pen) {
   const rel = P.v - c.v * c.dir, side = pen < .42 && over > .6 && Math.abs(rel) < 60, sg = Math.sign(P.d - c.d) || 1; c.cd = .35;
@@ -251,11 +253,13 @@ const PCURVE = [[0, .03], [.12, .13], [.25, .31], [.4, .54], [.55, .75], [.7, .9
 const pcurve = (x) => { for (let i = 1; i < PCURVE.length; i++) if (x <= PCURVE[i][0]) { const [a, b] = PCURVE[i - 1], [c, d] = PCURVE[i]; return lerp(b, d, (x - a) / (c - a)); } return .4; };
 const gearTop = (i) => spec.vmax / 3.6 * 1.07 * (i / spec.gears) ** (1.25 - .05 * spec.gears);
 function shiftTo(g) { if (g === P.gear || g < 1 || g > spec.gears || P.shift > 0) return; if (g < P.gear && P.v / gearTop(g) > 1.04) return; P.gear = g; P.shift = .16; snd.shift(); }
+const AGIL = [1.25, 2.3, 3.1];
 function phys(dt) {
   const th = run.th, G = 9.81, tun = world.inTunnel(P.s), wetK = atm.wet * (1 - tun), snowK = th.snow ? (atm.snowfall ? 1 : .7) * (1 - tun) : 0, awd = spec.awd;
   const mu = spec.mu * (1 + upg('lastik') * .035) * (1 - wetK * (.27 - awd * .06)) * (1 - snowK * (.36 - awd * .12)), Pw = spec.hp * 735.5 * (1 + upg('motor') * .07);
   const dead = P.wreck, ti = dead ? 0 : inp.steer, A = run.analog;
-  P.steer = A ? damp(P.steer, ti, 14, dt) : P.steer + clamp(ti - P.steer, -dt * (ti === 0 || ti * P.steer < 0 ? 8 : 5), dt * (ti === 0 || ti * P.steer < 0 ? 8 : 5));
+  const ag = AGIL[save.set.cev] || AGIL[1], sr = dt * (ti === 0 || ti * P.steer < 0 ? 15 : 9);
+  P.steer = A ? damp(P.steer, ti, 22, dt) : P.steer + clamp(ti - P.steer, -sr, sr);
   P.thr = damp(P.thr, dead ? 0 : inp.thr, 11, dt); P.brk = damp(P.brk, dead ? .5 : inp.brk, 13, dt);
   world.path.at(P.s, fr);
   // Güç aktarma
@@ -275,8 +279,8 @@ function phys(dt) {
   if (P.v > .4 || P.brk < .1) ax -= (P.brk * bmax + inp.hb * 4.5) * Math.sign(P.v || 1) * (av > .1 ? 1 : 0); else if (P.brk > .3 && P.thr < .2 && !dead) ax = P.v > -6 ? -2.5 : 0;
   const pv = P.v; P.v += ax * dt; if (pv > 0 && P.v < 0 && P.brk < .3) P.v = 0; P.ax = damp(P.ax, (P.v - pv) / dt, 9, dt);
   // Yanal
-  const as = save.set.assist, aMax = mu * G * .82 * (1 - .35 * P.brk * (as > .9 ? .3 : 1)), k1 = as > .9 ? 2.7 : as > .4 ? .8 : 0, kc = as > .9 ? 1 : as > .4 ? .72 : 0;
-  const yMax = Math.min(aMax / Math.max(av, 5), av / 2.7 * .55), hb = inp.hb && av > 8 ? 1.7 : 1;
+  const as = save.set.assist, aMax = mu * G * .82 * ag * (1 - .35 * P.brk * (as > .9 ? .3 : 1)), k1 = as > .9 ? 3.6 : as > .4 ? .8 : 0, kc = as > .9 ? 1 : as > .4 ? .72 : 0;
+  const yMax = Math.min(aMax / Math.max(av, 5), av / 2.7 * (.4 + .15 * ag)), hb = inp.hb && av > 8 ? 1.7 : 1;
   let yaw = P.steer * yMax * (as > .9 ? .98 : .85) * hb * Math.sign(P.v || 1); const yc = -fr.k * P.v * kc; let want = yaw + yc; const lim = aMax * (inp.hb ? .8 : 1) / Math.max(av, 5), sl = Math.max(0, Math.abs(want) / Math.max(lim, .001) - 1);
   want = clamp(want, -lim, lim); P.psi += (want + fr.k * P.v - k1 * P.psi) * dt; P.psi = clamp(P.psi, -.75, .75); P.aLat = damp(P.aLat, (want - k1 * P.psi * .5) * P.v, 8, dt);
   P.slip = damp(P.slip, clamp(sl * 1.3 + (inp.hb && av > 5 ? .8 : 0) + (P.brk > .9 && av > 9 ? .28 : 0) + (F / spec.kg > mu * G * (.44 + awd * .48) && P.thr > .8 && av < 22 ? .5 : 0)), 9, dt);
@@ -284,7 +288,7 @@ function phys(dt) {
   P.d += P.v * Math.sin(P.psi) * dt + P.slide * av * -.05 * dt; P.s += P.v * Math.cos(P.psi) / (1 + fr.k * P.d) * dt; P.roll += P.v * dt;
   // Bariyer
   const lm = HALF - .32 - mdl.W / 2; P.scrape = damp(P.scrape, 0, 8, dt);
-  if (Math.abs(P.d) > lm) { const sg = Math.sign(P.d), vn = Math.max(0, P.v * Math.sin(P.psi) * sg); P.d = sg * lm; if (vn > .5) { damage(vn * vn * .006 + .003); if (vn > 1.6) { snd.crash(clamp(vn / 9, .15, 1)); P.shake = clamp(vn / 6, .2, 1.2); buzz(50); } P.v *= 1 - clamp(vn * .035, 0, .45); } P.psi = -sg * Math.min(.06, Math.abs(P.psi) * .3 + .008); P.v -= P.v * .10 * dt; P.scrape = av > 6 ? 1 : 0; if (Math.random() < dt * 60 && av > 8) sparks(sg * mdl.W / 2, (Math.random() - .5) * mdl.L, 3); }
+  if (Math.abs(P.d) > lm) { const sg = Math.sign(P.d), vn = Math.max(0, P.v * Math.sin(P.psi) * sg); P.d = sg * lm; if (vn > .5) { damage(vn * vn * .006 / ag + .003); if (vn > 2.4) { snd.crash(clamp(vn / 9, .15, 1)); P.shake = clamp(vn / 6, .2, 1.2); buzz(50); } P.v *= 1 - clamp(vn * .035, 0, .45); } P.psi = -sg * Math.min(.06, Math.abs(P.psi) * .3 + .008); P.v -= P.v * .10 * dt; P.scrape = av > 6 ? 1 : 0; if (Math.random() < dt * 60 && av > 8) sparks(sg * mdl.W / 2, (Math.random() - .5) * mdl.L, 3); }
   // Süspansiyon yayları
   const tx = clamp(P.ax, -12, 9) * .0042, tz = clamp(P.aLat, -11, 11) * .0052; P.vrx += ((tx - P.rx) * 95 - P.vrx * 11) * dt; P.vrz += ((tz - P.rz) * 80 - P.vrz * 10) * dt; P.rx += P.vrx * dt; P.rz += P.vrz * dt;
   if (Math.abs(P.steer) > .55 && av > 14 && Math.abs(P.psi) > .02) { P.sig = Math.sign(P.steer); P.sigT = 1; } else if ((P.sigT -= dt) < 0) P.sig = 0;
@@ -300,12 +304,12 @@ function rules(dt) {
     if (g.km) need(run.dist / 1000, g.km); if (g.near) need(run.near, g.near); if (g.hiz) need(run.hiz, g.sn); if (g.ters) need(run.ters, g.ters); if (g.combo) need(run.maxCombo, g.combo); run.pr = pr;
     if (ok) finish(true, 'Görev tamam'); else if (g.sure && run.t > g.sure) finish(false, 'Süre yetmedi'); else if (g.hasar && 1 - P.hp > g.hasar) finish(false, 'Hasar sınırı aşıldı');
   }
-  if (P.wreck && (run.end -= dt) <= 0) finish(false, 'Araç dağıldı');
+  if (run.cfg.dene && run.t > 60) finish(false, 'Deneme bitti'); if (P.wreck && (run.end -= dt) <= 0) finish(false, 'Araç dağıldı');
 }
 function finish(win, title) {
-  if (state !== 'run') return; state = 'end'; snd.play(false); const m = run.mis; let cash = Math.round(run.score / 9), first = false;
+  if (state !== 'run') return; state = 'end'; snd.play(false); const m = run.mis; let cash = run.cfg.dene ? 0 : Math.round(run.score / 4), first = false;
   if (m) { cash = Math.round(cash * .4); if (win) { first = !save.done[m.i]; cash += first ? m.odul : Math.round(m.odul * .25); save.done[m.i] = 1; } }
-  const key = m ? 'g' + m.i : run.cfg.mod, rec = !m && run.score > (save.best[key] || 0) && run.cfg.mod !== 'serbest'; if (rec) save.best[key] = Math.round(run.score); save.cash += cash; store(); win ? snd.win() : snd.bad();
+  const key = m ? 'g' + m.i : run.cfg.mod, rec = !m && !run.cfg.dene && run.score > (save.best[key] || 0) && run.cfg.mod !== 'serbest'; if (rec) save.best[key] = Math.round(run.score); save.cash += cash; store(); win ? snd.win() : snd.bad();
   $('#endT').textContent = title; $('#endS').textContent = rec ? `Yeni rekor: ${tr(run.score)} puan` : `${tr(run.score)} puan`;
   $('#endL').replaceChildren(...[['Mesafe', (run.dist / 1000).toFixed(2).replace('.', ',') + ' km'], ['Makas', tr(run.near)], ['En uzun zincir', 'x' + run.maxCombo], ['En yüksek hız', tr(run.top) + ' km/sa'], ['Süre', Math.floor(run.t / 60) + ':' + String(Math.floor(run.t % 60)).padStart(2, '0')], ['Kazanç', tr(cash) + ' ₺']].map(([a, b]) => { const d = document.createElement('div'); const x = document.createElement('span'), y = document.createElement('b'); x.textContent = a; y.textContent = b; d.append(x, y); return d; }));
   const nx = m && win && MIS[m.i + 1]; $('#endNext').hidden = !nx; document.body.dataset.s = 'end';
@@ -324,10 +328,10 @@ function visuals(dt) {
   // Trafik çizimi
   fleet.begin(); glows.begin(); const wetN = atm.wet > .5 && !day;
   for (const c of run.cars) {
-    path.at(c.s, fr2); path.pos(c.s, c.d, tmp); eul.set(Math.atan(fr2.g) * c.dir, fr2.h + (c.dir < 0 ? Math.PI : 0) - c.yaw, 0); fleet.M.compose(tmp, tq.setFromEuler(eul), fleet.one); fleet.add(c, fleet.M, day);
-    const r = c.s - P.s; if (!day && r > -60 && r < 650) {
+    path.at(c.s, fr2); path.pos(c.s, c.d, tmp); eul.set(Math.atan(fr2.g) * c.dir, fr2.h + (c.dir < 0 ? Math.PI : 0) - c.yaw, 0); fleet.M.compose(tmp, tq.setFromEuler(eul), fleet.one); const r = c.s - P.s; fleet.add(c, fleet.M, day, r);
+    if (!day && r > -60 && r < 650) {
       const m = c.m, k = 1 + clamp(Math.abs(r) / 160) * 1.6;
-      if (r < 420) { fleet.light(fleet.M, 0, m.noseZ - 7, 5.5, 15, .30, .27, .21); fleet.light(fleet.M, 0, m.tailZ + 1.7, 3.2, 4, c.brk ? .55 : .14, .01, .008); if (wetN) for (const x of [-1, 1]) { fleet.light(fleet.M, x * m.lightX, m.tailZ + 4.5, .7, 10, c.brk ? 1.6 : .5, .02, .015); if (c.dir < 0) fleet.light(fleet.M, x * m.lightX, m.noseZ - 6, .8, 13, 1.3, 1.2, .95); } }
+      if (r < 260) { fleet.light(fleet.M, 0, m.noseZ - 7, 5.5, 15, .30, .27, .21); fleet.light(fleet.M, 0, m.tailZ + 1.7, 3.2, 4, c.brk ? .55 : .14, .01, .008); if (wetN) for (const x of [-1, 1]) { fleet.light(fleet.M, x * m.lightX, m.tailZ + 4.5, .7, 10, c.brk ? 1.6 : .5, .02, .015); if (c.dir < 0) fleet.light(fleet.M, x * m.lightX, m.noseZ - 6, .8, 13, 1.3, 1.2, .95); } }
       for (const x of [-1, 1]) { const f = c.dir < 0; glows.add(tmp2.set(x * m.lightX, f ? m.headY : m.tailY, (f ? m.noseZ - .1 : m.tailZ + .12)).applyMatrix4(fleet.M), ...(f ? [2.6, 2.4, 2.0] : c.brk ? [2.6, .12, .06] : [.9, .04, .02]), (f ? 1.5 : .8) * k); }
     }
   }
@@ -413,7 +417,7 @@ for (const q of ['pointerup', 'pointercancel']) cv.addEventListener(q, () => { l
 let padB = {};
 function input(dt) {
   let st = (keys.r || 0) - (keys.l || 0) + touch.r - touch.l, g = Math.max(keys.g || 0, touch.g), b = Math.max(keys.b || 0, touch.b), n = keys.n || touch.n, hb = keys.hb || 0, h = keys.h || touch.h, an = false;
-  if (save.set.tilt && TOUCH) { const v = Math.abs(tiltV) < .05 ? 0 : tiltV; st = v; an = true; }
+  if (TOUCH && yon === 'egim') { st = Math.abs(tiltV) < .05 ? 0 : tiltV; an = true; } else if (TOUCH && yon !== 'ok') { st = slideV; an = true; }
   const p = navigator.getGamepads ? [...navigator.getGamepads()].find((x) => x && x.connected && x.mapping === 'standard') : null;
   if (p) { const ax = p.axes[0]; if (Math.abs(ax) > .09) { st = Math.sign(ax) * ((Math.abs(ax) - .09) / .91) ** 1.4; an = true; } const B = (i) => p.buttons[i] ? p.buttons[i].value : 0, hit = (i, f) => { const v = B(i) > .5; if (v && !padB[i]) f(); padB[i] = v; }; g = Math.max(g, B(7)); b = Math.max(b, B(6)); n = n || B(0) > .5; hb = hb || B(1) > .5; h = h || B(10) > .5; hit(3, setCam); hit(2, flash); hit(5, () => shiftTo(P.gear + 1)); hit(4, () => shiftTo(P.gear - 1)); hit(9, pause); }
   if (save.set.gaz && !b) g = 1; inp.steer = clamp(st, -1, 1); inp.thr = b > .1 && save.set.gaz ? 0 : g; inp.brk = b; inp.nit = n; inp.hb = hb ? 1 : 0; inp.horn = h; run.analog = an; P.flash = Math.max(0, P.flash - dt);
@@ -435,10 +439,11 @@ function tabs(t) { curTab = t; for (const b of $$('nav button')) b.setAttribute(
 const UP = { motor: 'Motor', fren: 'Fren', lastik: 'Lastik', nitro: 'Nitro' }, COL = ['#c8231f', '#e2480f', '#e0a100', '#2f6b3f', '#1d4f91', '#0f8a8a', '#5a2a6e', '#dfe5e8', '#7b8187', '#15171a'];
 function uiGarage() {
   if (spec.id !== viewCar) pickCar(viewCar); const own = save.owned.includes(spec.id), i = PLAYER_CARS.indexOf(spec); $('#cName').textContent = spec.ad; $('#cCls').textContent = `${spec.sinif}, ${i + 1}/${PLAYER_CARS.length}`; $('#cNote').textContent = spec.notr;
-  const u = (k) => upg(k), st = [['Güç', `${Math.round(spec.hp * (1 + u('motor') * .07))} bg`, spec.hp * (1 + u('motor') * .07) / 1000], ['Son hız', `${spec.vmax} km/sa`, spec.vmax / 360], ['Fren', '', spec.brake * (1 + u('fren') * .06) / 15.5], ['Tutunma', '', spec.mu * (1 + u('lastik') * .035) / 1.4]];
+  const u = (k) => upg(k), st = [['Güç', `${Math.round(spec.hp * (1 + u('motor') * .07))} bg`, (spec.hp * (1 + u('motor') * .07) / 3300) ** .5], ['Son hız', `${spec.vmax} km/sa`, spec.vmax / 510], ['Fren', '', spec.brake * (1 + u('fren') * .06) / 15.5], ['Tutunma', '', spec.mu * (1 + u('lastik') * .035) / 1.4]];
   $('#cStat').replaceChildren(...st.map(([a, b, k]) => { const d = el('div', 'st'); const t = el('i'); const f = el('u'); f.style.transform = `scaleX(${clamp(k)})`; t.append(f); d.append(el('span', '', a), t, el('b', '', b)); return d; }));
   $('#cCol').replaceChildren(...COL.map((c) => { const b = el('button'); b.style.setProperty('--c', c); b.ariaLabel = 'Renk ' + c; b.setAttribute('aria-pressed', (save.renk[spec.id] || spec.renk) === c); b.onclick = () => { save.renk[spec.id] = c; paintMat.color.set(c); store(); uiGarage(); }; return b; }));
   $('#cUp').hidden = !own; $('#cUp').replaceChildren(...Object.entries(UP).map(([k, n]) => { const l = upg(k), cost = Math.round((350 + spec.fiyat * .045) * (l + 1) / 50) * 50, b = el('button', 'up'); b.append(el('span', '', n), el('em', '', '●'.repeat(l) + '○'.repeat(4 - l)), el('b', '', l > 3 ? 'tam' : tr(cost) + ' ₺')); b.disabled = l > 3 || save.cash < cost; b.onclick = () => { save.cash -= cost; (save.up[spec.id] ||= {})[k] = l + 1; store(); snd.win(); tabs('garaj'); }; return b; }));
+  $('#cDene').hidden = own; $('#cDene').onclick = () => go({ ...save.sel, mod: 'serbest', dene: true });
   const go = $('#cGo'); go.textContent = own ? 'Yola çık' : `Satın al, ${tr(spec.fiyat)} ₺`; go.disabled = !own && save.cash < spec.fiyat; go.onclick = () => { if (own) { save.car = spec.id; store(); tabs('yol'); } else { save.cash -= spec.fiyat; save.owned.push(spec.id); save.car = spec.id; store(); snd.win(); tabs('garaj'); } };
 }
 const step = (d) => { const i = PLAYER_CARS.findIndex((c) => c.id === viewCar); viewCar = PLAYER_CARS[(i + d + PLAYER_CARS.length) % PLAYER_CARS.length].id; if (save.owned.includes(viewCar)) { save.car = viewCar; store(); } uiGarage(); };
@@ -449,21 +454,47 @@ function uiRoad() {
 }
 function uiMis() { $('#mList').replaceChildren(...MIS.map((m) => { const open = m.i === 0 || save.done[m.i - 1] || save.done[m.i], b = el('button', 'mi' + (save.done[m.i] ? ' ok' : '')); b.disabled = !open; b.append(el('i', '', m.i + 1), el('b', '', m.ad), el('span', '', open ? m.metin : 'Önce bir önceki görevi bitir'), el('em', '', save.done[m.i] ? 'bitti' : tr(m.odul) + ' ₺')); b.onclick = () => go({ mis: m, map: m.map, time: m.time, wx: m.wx, mod: 'gorev' }); return b; })); }
 function uiSet() {
-  const s = save.set, w = (k, r) => (v) => { s[k] = v; store(); if (r) location.reload(); else uiSet(); };
-  opt('#sTier', [['oto', `Otomatik (${TIERS[tierId].ad})`], ...Object.entries(TIERS).map(([k, t]) => [k, t.ad])], s.tier, (v) => { delete save.autoTier; w('tier', true)(v); }); opt('#sAs', [[1, 'Yüksek'], [.5, 'Az'], [0, 'Kapalı']], s.assist, w('assist')); opt('#sGear', [[false, 'Otomatik'], [true, 'Manuel']], s.manual, w('manual')); opt('#sDens', [[.6, 'Seyrek'], [1, 'Normal'], [1.45, 'Yoğun']], s.dens, w('dens')); opt('#sGaz', [[false, 'Elle'], [true, 'Kendiliğinden']], s.gaz, w('gaz'));
-  opt('#sTilt', [[false, 'Düğmeler'], [true, 'Telefonu eğ']], s.tilt, async (v) => { if (v && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { try { if (await DeviceOrientationEvent.requestPermission() !== 'granted') v = false; } catch { v = false; } } w('tilt')(v); });
-  $('#sVol').value = s.vol; $('#sTiltW').hidden = !TOUCH;
+  const s = save.set, w = (k, r) => (v) => { s[k] = v; store(); if (r) location.reload(); else uiSet(); }; $('#yNot').textContent = '';
+  opt('#sTier', [['oto', `Otomatik (${TIERS[tierId].ad})`], ...Object.entries(TIERS).map(([k, t]) => [k, t.ad])], s.tier, (v) => { delete save.autoTier; w('tier', true)(v); }); opt('#sAs', [[1, 'Yüksek'], [.5, 'Az'], [0, 'Kapalı']], s.assist, w('assist')); opt('#sGear', [[false, 'Otomatik'], [true, 'Manuel']], s.manual, w('manual')); opt('#sDens', [[.5, 'Seyrek'], [1, 'Yoğun'], [1.4, 'Çok yoğun']], s.dens, w('dens')); opt('#sGaz', [[false, 'Elle'], [true, 'Kendiliğinden']], s.gaz, w('gaz'));
+  opt('#sCev', [[0, 'Sakin'], [1, 'Çevik'], [2, 'Çok çevik']], s.cev, w('cev')); opt('#sSag', [[false, 'Solda'], [true, 'Sağda']], s.sag, (v) => { w('sag')(v); setYon(yon); });
+  uiYon('#sYon'); $('#sVol').value = s.vol; $('#sYonW').hidden = !TOUCH; $('#sKur').hidden = !!window.MakasApp || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+}
+/* Telefonda yönlendirme: direksiyon, yön tuşları, kaydırma, eğme */
+const YON = [['teker', 'Direksiyon', 'Ekrandaki direksiyonu çevir'], ['ok', 'Yön tuşları', 'Sol ve sağ düğmeye bas'], ['kaydir', 'Kaydır', 'Parmağını ekranda sağa sola sürükle'], ['egim', 'Telefonu eğ', 'Telefonu direksiyon gibi çevir']];
+function setYon(k) { yon = k; slideV = 0; const b = document.body; b.dataset.yon = k; b.classList.toggle('solak', !!save.set.sag); $('#dir').style.setProperty('--a', '0deg'); }
+function uiYon(box) {
+  opt(box, YON, save.set.yon, async (v) => {
+    if (v === 'egim' && typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { let ok = false; try { ok = await DeviceOrientationEvent.requestPermission() === 'granted'; } catch (e) { console.info('Eğim izni alınamadı:', e.message); } if (!ok) { $('#yNot').textContent = 'Telefon eğim sensörüne izin vermedi. Başka bir seçenek seç.'; return; } }
+    save.set.yon = v; store(); setYon(v); if (state === 'run') { slideV = 0; } if (document.body.dataset.s === 'yon') go(cur); else uiYon(box);
+  });
+}
+{ // Direksiyon ve kaydırma alanı
+  const d = $('#dir'); let p = null; const ang = (e) => { const r = d.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2); };
+  d.addEventListener('pointerdown', (e) => { e.preventDefault(); p = { a: ang(e), t: 0 }; d.setPointerCapture(e.pointerId); });
+  d.addEventListener('pointermove', (e) => { if (!p) return; const a = ang(e); let q = a - p.a; if (q > Math.PI) q -= Math.PI * 2; if (q < -Math.PI) q += Math.PI * 2; p.a = a; p.t = clamp(p.t + q, -1.75, 1.75); slideV = clamp(p.t / 1.15, -1, 1); d.style.setProperty('--a', p.t + 'rad'); });
+  const end = () => { p = null; slideV = 0; d.style.setProperty('--a', '0rad'); }; for (const q of ['pointerup', 'pointercancel', 'lostpointercapture']) d.addEventListener(q, end);
+  const s = $('#kay'), n = s.firstElementChild; let x0 = null; s.addEventListener('pointerdown', (e) => { e.preventDefault(); x0 = e.clientX; s.setPointerCapture(e.pointerId); const r = s.getBoundingClientRect(); n.style.left = e.clientX - r.left + 'px'; n.style.top = e.clientY - r.top + 'px'; s.classList.add('on'); });
+  s.addEventListener('pointermove', (e) => { if (x0 === null) return; const R = 58, q = e.clientX - x0; if (Math.abs(q) > R) x0 = e.clientX - Math.sign(q) * R; slideV = clamp(q / R, -1, 1); n.style.setProperty('--x', slideV * 34 + 'px'); });
+  const e2 = () => { x0 = null; slideV = 0; s.classList.remove('on'); n.style.setProperty('--x', '0px'); }; for (const q of ['pointerup', 'pointercancel', 'lostpointercapture']) s.addEventListener(q, e2);
 }
 let cur = null;
 function go(cfg) {
-  if (!save.owned.includes(spec.id)) { viewCar = save.car; pickCar(viewCar); } cur = cfg; snd.init(); document.body.dataset.s = 'load'; document.body.classList.toggle('tilt', save.set.tilt && TOUCH); document.body.classList.toggle('gaz', !!save.set.gaz);
+  if (TOUCH && !save.set.yon) { cur = cfg; document.body.dataset.s = 'yon'; uiYon('#yOps'); return; }
+  if (!cfg.dene && !save.owned.includes(spec.id)) { viewCar = save.car; pickCar(viewCar); } cur = cfg; snd.init(); document.body.dataset.s = 'load'; setYon(save.set.yon || 'ok'); document.body.classList.toggle('gaz', !!save.set.gaz);
   if (TOUCH && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch((e) => console.info('Tam ekran açılamadı:', e.message));
   setTimeout(() => { start(cfg); last = 0; }, 60);
 }
 for (const b of $$('nav button')) b.onclick = () => { snd.init(); snd.ui(); tabs(b.dataset.tab); };
 $('#cPrev').onclick = () => step(-1); $('#cNext').onclick = () => step(1); $('#go').onclick = () => go({ ...save.sel }); $('#sVol').oninput = (e) => { save.set.vol = +e.target.value; snd.setVol(save.set.vol); store(); };
 $('#sReset').onclick = () => { if ($('#sReset').dataset.a) { localStorage.removeItem('makas1'); location.reload(); } else { $('#sReset').dataset.a = 1; $('#sReset').textContent = 'Emin misin? Tüm araçlar ve para silinir'; } };
-$('#bPause').onclick = pause; $('#bCam').onclick = setCam; $('#bFlash').onclick = flash; $('#pGo').onclick = pause; $('#pRe').onclick = $('#endRe').onclick = () => go(cur); $('#pMenu').onclick = $('#endMenu').onclick = () => menu(cur && cur.mis ? 'gorev' : 'garaj'); $('#endNext').onclick = () => { const m = MIS[cur.mis.i + 1]; go({ mis: m, map: m.map, time: m.time, wx: m.wx, mod: 'gorev' }); };
+$('#bPause').onclick = () => { pause(); if (TOUCH) uiYon('#pYon'); }; $('#pYonW').hidden = !TOUCH; $('#bCam').onclick = setCam; $('#bFlash').onclick = flash; $('#pGo').onclick = pause; $('#pRe').onclick = $('#endRe').onclick = () => go(cur); $('#pMenu').onclick = $('#endMenu').onclick = () => menu(cur && cur.mis ? 'gorev' : 'garaj'); $('#endNext').onclick = () => { const m = MIS[cur.mis.i + 1]; go({ mis: m, map: m.map, time: m.time, wx: m.wx, mod: 'gorev' }); };
+
+/* ================= Telefona kurma ================= */
+let kur = null; addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); kur = e; });
+$('#bKur').onclick = async () => { if (kur) { kur.prompt(); await kur.userChoice; kur = null; } else $('#kurNot').hidden = false; };
+if ('serviceWorker' in navigator && !window.MakasApp && !new URLSearchParams(location.search).has('test')) addEventListener('load', async () => {
+  try { await navigator.serviceWorker.register('sw.js'); const r = await navigator.serviceWorker.ready; setTimeout(() => r.active.postMessage({ sakla: performance.getEntriesByType('resource').map((e) => e.name).filter((u) => /^https?:/.test(u)) }), 1500); } catch (e) { console.info('Çevrimdışı kopya hazırlanamadı:', e.message); }
+});
 
 /* ================= Ana döngü ================= */
 let fA = 16, fA0 = 99, slow = 0, scaleT = 0, lockT = 0;
