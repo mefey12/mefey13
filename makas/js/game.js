@@ -466,10 +466,16 @@ $('#sReset').onclick = () => { if ($('#sReset').dataset.a) { localStorage.remove
 $('#bPause').onclick = pause; $('#bCam').onclick = setCam; $('#bFlash').onclick = flash; $('#pGo').onclick = pause; $('#pRe').onclick = $('#endRe').onclick = () => go(cur); $('#pMenu').onclick = $('#endMenu').onclick = () => menu(cur && cur.mis ? 'gorev' : 'garaj'); $('#endNext').onclick = () => { const m = MIS[cur.mis.i + 1]; go({ mis: m, map: m.map, time: m.time, wx: m.wx, mod: 'gorev' }); };
 
 /* ================= Ana döngü ================= */
-let fA = 16, slow = 0, scaleT = 0;
+let fA = 16, fA0 = 99, slow = 0, scaleT = 0, lockT = 0;
 function adapt(ms, dt) { // çözünürlüğü kare süresine göre ayarla
-  fA = lerp(fA, ms, .04); if ((scaleT += dt) < 1.2) return; scaleT = 0; const o = dscale; if (fA > 21) dscale = Math.max(.55, dscale - .1); else if (fA < 17.4 && dscale < 1 && !run.capped) dscale = Math.min(1, dscale + .05); if (o !== dscale) { if (dscale > o) run.ups = (run.ups || 0) + 1; else if (run.ups > 2) run.capped = 1; resize(); }
-  slow = dscale <= .56 && fA > 34 ? slow + 1 : 0; if (slow > 4 && save.set.tier === 'oto') { const k = Object.keys(TIERS), i = k.indexOf(tierId); if (i > 0 && save.autoTier !== k[i - 1]) { save.autoTier = k[i - 1]; store(); } }
+  fA = lerp(fA, ms, .04); if ((scaleT += dt) < 1.2) return; scaleT = 0; if (lockT > 0) { lockT--; return slowCheck(); } const o = dscale;
+  // Çözünürlük iki adım düştüğü hâlde kare hızı artmadıysa sınır ekran kartı değildir: netliği geri ver.
+  if (fA > 21 && dscale < .85 && fA > fA0 * .9) { dscale = 1; lockT = 25; resize(); return; }
+  if (fA > 21) { if (dscale > .99) fA0 = fA; dscale = Math.max(.55, dscale - .1); } else if (fA < 17.4 && dscale < 1 && !run.capped) dscale = Math.min(1, dscale + .05); if (o !== dscale) { if (dscale > o) run.ups = (run.ups || 0) + 1; else if (run.ups > 2) run.capped = 1; resize(); }
+  slowCheck();
+}
+function slowCheck() {
+  slow = (dscale <= .56 || lockT > 0) && fA > 36 ? slow + 1 : 0; if (slow > 4 && save.set.tier === 'oto') { const k = Object.keys(TIERS), i = k.indexOf(tierId); if (i > 0 && save.autoTier !== k[i - 1]) { save.autoTier = k[i - 1]; store(); } }
 }
 function tick(dt) {
   T += dt; frame++;
@@ -485,5 +491,5 @@ function tick(dt) {
 const TEST = new URLSearchParams(location.search).has('test');
 function loop(t) { requestAnimationFrame(loop); if (TEST && window.__t && window.__t.hold) return; const ms = last ? t - last : 16; last = t; const dt = clamp(ms / 1000, .001, .05); tick(dt); if (state === 'run' && ms < 200) adapt(ms, dt); }
 addEventListener('resize', resize);
-if (TEST) window.__t = { THREE, renderer, P, inp, keys, save, start, go, tick, menu, pause, MIS, traffic, cock, scene, gar, sky, pipe, setCam: (m) => { camMode = m; camInit = false; }, get run() { return run; }, get world() { return world; }, get state() { return state; }, get atm() { return atm; }, get stat() { return { tier: tierId, dscale, fA, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; }, set auto(v) { this.hold = v; }, hold: false };
+if (TEST) window.__t = { THREE, renderer, P, inp, keys, save, start, go, tick, menu, pause, MIS, traffic, cock, scene, gar, sky, pipe, adapt, setCam: (m) => { camMode = m; camInit = false; }, get run() { return run; }, get world() { return world; }, get state() { return state; }, get atm() { return atm; }, get stat() { return { tier: tierId, dscale, fA, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; }, set auto(v) { this.hold = v; }, hold: false };
 Promise.race([document.fonts.load('700 40px Saira'), new Promise((r) => setTimeout(r, 2500))]).then(() => { pickCar(viewCar); resize(); menu('garaj'); requestAnimationFrame(loop); });
