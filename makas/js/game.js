@@ -143,9 +143,9 @@ const MIS = [
   ['İlk vardiya', 'otoyol', 'gunduz', 'acik', 0, { km: 2.5 }, '2,5 km sür', 600], ['Makas ustası', 'otoyol', 'gunbatimi', 'acik', 0, { near: 10 }, '10 aracı yakından sıyır', 900],
   ['Gece mesaisi', 'sehir', 'gece', 'acik', 0, { km: 3, sure: 105 }, '3 km\'yi 105 saniyede geç', 1300], ['Islak zemin', 'otoyol', 'gunduz', 'yagmur', 0, { km: 3, hasar: .35 }, 'Yağmurda 3 km, hasar %35\'i geçmesin', 1700],
   ['Uzun nefes', 'col', 'gunduz', 'acik', 0, { hiz: 160, sn: 25 }, 'Toplam 25 saniye 160 km/sa üstünde kal', 2200], ['Karşı şerit', 'sahil', 'gunbatimi', 'acik', 1, { ters: 1200 }, 'Karşı şeritte 1.200 m git', 2800],
-  ['Beyaz cehennem', 'kar', 'gunduz', 'yagmur', 0, { km: 4, sure: 150 }, 'Kar altında 4 km, 150 saniye', 3400], ['Zincir', 'sehir', 'gunduz', 'acik', 0, { combo: 8 }, 'Tek seferde 8\'li makas zinciri kur', 4200],
+  ['Beyaz cehennem', 'kar', 'gunduz', 'yagmur', 0, { km: 4, sure: 175 }, 'Kar altında 4 km, 175 saniye', 3400], ['Zincir', 'sehir', 'gunduz', 'acik', 0, { combo: 8 }, 'Tek seferde 8\'li makas zinciri kur', 4200],
   ['Sis perdesi', 'otoyol', 'gunduz', 'sis', 1, { km: 4, hasar: .4 }, 'Siste çift yön 4 km, hasar en çok %40', 5200], ['Roket', 'col', 'gunbatimi', 'acik', 0, { hiz: 220, sn: 20 }, 'Toplam 20 saniye 220 km/sa üstünde kal', 6500],
-  ['Fırtına kuryesi', 'sehir', 'gece', 'yagmur', 0, { km: 6, sure: 165 }, 'Yağmurlu gecede 6 km, 165 saniye', 8500], ['Efsane', 'kar', 'gece', 'acik', 1, { near: 25, sure: 240 }, '240 saniyede 25 makas, çift yön', 14000]
+  ['Fırtına kuryesi', 'sehir', 'gece', 'yagmur', 0, { km: 6, sure: 200 }, 'Yağmurlu gecede 6 km, 200 saniye', 8500], ['Efsane', 'kar', 'gece', 'acik', 1, { near: 25, sure: 240 }, '240 saniyede 25 makas, çift yön', 14000]
 ].map(([ad, map, time, wx, two, goal, metin, odul], i) => ({ i, ad, map, time, wx, two: !!two, goal, metin, odul }));
 
 let world = null, atm = null, run = null, state = 'menu', spec = PLAYER_CARS[0], mdl = null, last = 0, T = 0, frame = 0;
@@ -160,7 +160,7 @@ function pickCar(id) {
 }
 
 function start(cfg) {
-  snd.init(); snd.engine(spec.ses);
+  snd.init(); snd.engine(spec.ses); if (run && run.cm !== undefined) camMode = run.cm;
   const m = cfg.mis, two = m ? m.two : !!MODES[cfg.mod].two, th = THEMES[cfg.map];
   if (world) world.dispose(); parts.clear();
   world = new World(scene, cfg.map, two, (Math.random() * 1e6) | 0, Q); atm = atmosphere(cfg.time, cfg.wx, th);
@@ -184,7 +184,7 @@ const traffic = {
     const L = lanes(run.two, dir), city = run.th.city; let r = Math.random() * 100, tp = TRAFFIC[0]; for (const t of TRAFFIC) { if ((r -= t.w) < 0) { tp = t; break; } }
     const m = model(tp.shape), fastFirst = dir > 0 || !run.two; let li = Math.random() * L.length | 0; if (m.big) li = dir > 0 ? L.length - 1 - (Math.random() < .3 ? 1 : 0) : (Math.random() < .3 ? 1 : 0);
     const d = L[li]; for (const o of run.cars) if (Math.abs(o.s - s) < (o.L + m.L) / 2 + 11 && Math.abs(o.d - d) < 2.4) return null;
-    const left = dir > 0 ? 1 - li / Math.max(1, L.length - 1) : li / Math.max(1, L.length - 1), v0 = lerp(tp.v[0], tp.v[1], Math.random() * .5 + left * .5) * (run.th.snow ? .82 : 1) * (atm.wet > .5 ? .9 : 1);
+    const left = dir > 0 ? 1 - li / Math.max(1, L.length - 1) : li / Math.max(1, L.length - 1), v0 = lerp(tp.v[0], tp.v[1], Math.random() * .5 + left * .5) * (run.th.snow ? .78 : .93) * (atm.wet > .5 ? .9 : 1);
     const c = new THREE.Color(m.big ? [0xf0f0ee, 0xc8321f, 0x2a5ea8, 0xe0a51a, 0xf0f0ee][Math.random() * 5 | 0] : city && tp.shape === 'serce' && Math.random() < .35 ? 0xf2b705 : PAL[Math.random() * PAL.length | 0]);
     return { shape: tp.shape, L: m.L, W: m.W, H: m.H, big: m.big, m, s, d, d0: d, d1: d, lt: 1, dir, v: v0, v0, a: 0, color: c, sig: 0, sigT: 0, blink: 0, bt: Math.random(), brk: false, haz: 0, roll: 0, yaw: 0, spin: 0, wait: 2 + Math.random() * 8, passed: s < P.s, hit: 0, rel: 0, care: Math.random() };
   },
@@ -193,7 +193,7 @@ const traffic = {
   opp() { return Math.round((run.two ? 17 : 15) * save.set.dens); },
   free(c, d) { // hedef şerit boş mu
     for (const o of run.cars) if (o !== c && Math.abs(o.d1 - d) < 2 && o.dir === c.dir) { const g = Math.abs(o.s - c.s) - (o.L + c.L) / 2; if (g < 9 + Math.max(0, (o.s < c.s ? o.v - c.v : c.v - o.v)) * 2.2) return false; }
-    const g = Math.abs(P.s - c.s) - (mdl.L + c.L) / 2; if (Math.abs(P.d - d) < 2.6 && g < 7 + (P.s < c.s ? Math.max(0, P.v - c.v) * (c.care < .12 ? .55 : 1.7) : 4)) return false; return true;
+    const g = Math.abs(P.s - c.s) - (mdl.L + c.L) / 2; if (Math.abs(P.d - d) < 2.6 && g < 7 + (P.s < c.s ? Math.max(0, P.v - c.v) * 1.9 : 4)) return false; return true;
   },
   change(c, sg, L) { const i = L.findIndex((x) => Math.abs(x - c.d1) < .5), n = L[i + sg]; if (n === undefined || !this.free(c, n)) return false; c.sig = sg; c.sigT = .9; c.next = n; return true; },
   update(dt) {
@@ -234,15 +234,15 @@ function nearMiss(c, opp, lat) {
   const pts = Math.round((opp ? 220 : 100) * Math.min(run.combo, 10) * (lat < .45 ? 1.5 : 1)); run.score += pts; if (run.cfg.mod === 'zaman') run.time += .6; snd.combo(run.combo);
   toast(run.combo > 1 ? `Makas x${run.combo}` : lat < .45 ? 'Kıl payı' : 'Makas', `+${tr(pts)}`, 1.1, true);
 }
-function damage(k) { if (run.cfg.mod === 'serbest' && !run.mis) return; P.hp = Math.max(0, P.hp - k); P.hurt = Math.min(1, P.hurt + k * 2.2); run.combo = 0; run.comboT = 0; if (P.hp <= 0 && !P.wreck) { P.wreck = 1; run.end = 1.6; snd.crash(1); } }
+function damage(k) { if (run.cfg.mod === 'serbest' && !run.mis) return; P.hp = Math.max(0, P.hp - k); P.hurt = Math.min(1, P.hurt + k * 2.2); run.combo = 0; run.comboT = 0; if (P.hp <= 0 && !P.wreck) { P.wreck = 1; run.end = 1.7; snd.crash(1); if (camMode !== 2) { run.cm = camMode; camMode = 2; camInit = false; } } }
 function sparks(x, z, n) { for (let i = 0; i < n; i++) { tmp.set(x, .4 + Math.random() * .5, z + (Math.random() - .5) * 2).applyMatrix4(carM); tmp2.set((Math.random() - .5) * 5, 1 + Math.random() * 3, -P.v * .75 + (Math.random() - .5) * 6).applyQuaternion(carQ); parts.emit(true, tmp, tmp2, { life: .25 + Math.random() * .4, s0: .10, s1: .03, g: 9, drag: .6, c: [9, 4.6, 1.3] }); } }
 function collide(c, ds, over, pen) {
-  const rel = P.v - c.v * c.dir, side = pen < .42 && over > .6 && Math.abs(rel) < 60, sg = Math.sign(P.d - c.d) || 1; c.cd = .35;
-  if (side && !(Math.abs(rel) > 28 && pen > .3)) {
+  const rel = P.v - c.v * c.dir, side = pen < .45 && Math.abs(rel) < 60, sg = Math.sign(P.d - c.d) || 1; c.cd = .35;
+  if (side && !(Math.abs(rel) > 34 && pen > .35)) {
     P.d += sg * (pen + .06); P.psi += sg * .035; P.v *= .975; c.d0 = c.d; c.vd = -sg * 1.4; if (c.dir < 0 || Math.abs(rel) > 18) { c.hit = 1; c.spin = -sg * .5 * Math.random(); } else { c.lt = 0; c.d0 = c.d - sg * .3; c.d = c.d0; }
     const k = .035 + Math.abs(rel) * .0028; damage(k); P.shake = .5; snd.crash(.25); sparks(-sg * mdl.W / 2, 0, 16); buzz(40);
   } else {
-    const dv = Math.abs(rel), front = ds > 0; const heavy = c.big ? .92 : c.shape === 'van' ? .7 : .58; damage(dv < 4 ? dv * .008 : dv * dv * (c.big ? .00115 : .00088)); snd.crash(clamp(dv / 28)); P.shake = clamp(dv / 14, .3, 1.6); buzz(dv > 12 ? [80, 40, 160] : 50);
+    const dv = Math.abs(rel), front = ds > 0; const heavy = c.big ? .92 : c.shape === 'van' ? .7 : .58; damage(front && dv > 8 ? 1 : dv < 4 ? dv * .008 : dv * dv * (c.big ? .00115 : .00088)); snd.crash(clamp(dv / 28)); P.shake = clamp(dv / 14, .3, 1.6); buzz(dv > 12 ? [80, 40, 160] : 50);
     if (front) { P.v = Math.max(0, P.v - rel * heavy); c.v = c.dir > 0 ? c.v + rel * (1 - heavy) * .9 : Math.max(0, c.v - dv * .5); P.s = c.s - (c.L + mdl.L) / 2 - .05; if (P.v > c.v * c.dir) P.v = Math.max(0, c.v * c.dir - .5); } else { P.v += Math.min(8, -rel * .4); c.v *= .5; }
     if (dv > 7) { c.hit = 1; c.vd = -sg * Math.min(3, dv * .1); c.spin = -sg * Math.min(1.6, dv * .045); P.psi += sg * Math.min(.12, dv * .003); sparks(0, -mdl.L / 2, 34); for (let i = 0; i < 14; i++) { tmp.set((Math.random() - .5) * mdl.W, .6, -mdl.L / 2).applyMatrix4(carM); parts.emit(false, tmp, tmp2.set((Math.random() - .5) * 3, 1 + Math.random() * 2, (Math.random() - .5) * 3), { life: 1 + Math.random(), s0: .8, s1: 3.2, c: [.35, .35, .36], a: .35 }); } }
   }
@@ -254,13 +254,13 @@ const PCURVE = [[0, .03], [.12, .13], [.25, .31], [.4, .54], [.55, .75], [.7, .9
 const pcurve = (x) => { for (let i = 1; i < PCURVE.length; i++) if (x <= PCURVE[i][0]) { const [a, b] = PCURVE[i - 1], [c, d] = PCURVE[i]; return lerp(b, d, (x - a) / (c - a)); } return .4; };
 const gearTop = (i) => spec.vmax / 3.6 * 1.07 * (i / spec.gears) ** (1.25 - .05 * spec.gears);
 function shiftTo(g) { if (g === P.gear || g < 1 || g > spec.gears || P.shift > 0) return; if (g < P.gear && P.v / gearTop(g) > 1.04) return; P.gear = g; P.shift = .16; snd.shift(); }
-const AGIL = [1.25, 2.3, 3.1];
+const AGIL = [.8, 1, 1.3];
 function phys(dt) {
   const th = run.th, G = 9.81, tun = world.inTunnel(P.s), wetK = atm.wet * (1 - tun), snowK = th.snow ? (atm.snowfall ? 1 : .7) * (1 - tun) : 0, awd = spec.awd;
   const mu = spec.mu * (1 + upg('lastik') * .035) * (1 - wetK * (.27 - awd * .06)) * (1 - snowK * (.36 - awd * .12)), Pw = spec.hp * 735.5 * (1 + upg('motor') * .07);
   const dead = P.wreck, ti = dead ? 0 : inp.steer, A = run.analog;
-  const ag = AGIL[save.set.cev] || AGIL[1], sr = dt * (ti === 0 || ti * P.steer < 0 ? 15 : 9);
-  P.steer = A ? damp(P.steer, ti, 22, dt) : P.steer + clamp(ti - P.steer, -sr, sr);
+  const ag = AGIL[save.set.cev] || AGIL[1], sr = dt * (ti === 0 || ti * P.steer < 0 ? 10 : 6);
+  P.steer = A ? damp(P.steer, ti, 16, dt) : P.steer + clamp(ti - P.steer, -sr, sr);
   P.thr = damp(P.thr, dead ? 0 : inp.thr, 11, dt); P.brk = damp(P.brk, dead ? .5 : inp.brk, 13, dt);
   world.path.at(P.s, fr);
   // Güç aktarma
@@ -273,24 +273,23 @@ function phys(dt) {
     rx = Math.max(rx, P.gear === 1 ? .22 + .22 * P.thr : .1); const tr2 = rx * spec.red; P.rpm = damp(P.rpm, Math.min(tr2, spec.red * 1.01) + (P.shift > 0 ? -300 : 0), 16, dt);
     F = P.shift > 0 ? 0 : rx > 1.005 ? 0 : Pw * .9 * pcurve(rx) / Math.max(av, top * .16) * P.thr; F = Math.min(F, mu * spec.kg * G * (.45 + awd * .5)); if (rx > 1) P.rpm = spec.red * (.97 + Math.random() * .03);
   }
-  F += P.nit * Pw * .5 / Math.max(av, 14);
-  const vm = spec.vmax / 3.6, cd = Pw * .9 / vm ** 3, drag = cd * P.v * av + spec.kg * G * .012 * Math.sign(P.v) + (1 - P.thr) * spec.kg * .35 * Math.sign(P.v) * clamp(av);
-  const bmax = Math.min(spec.brake * (1 + upg('fren') * .06), mu * G * 1.02);
-  let ax = (F - drag) / spec.kg - G * Math.sin(Math.atan(fr.g));
+  // Boyuna: kalkış gücü beygir/ağırlıktan, hız arttıkça yumuşakça azalır; gaz bırakılınca araç belirgin yavaşlar, fren çok serttir
+  const vm = spec.vmax / 3.6, A0 = clamp(12.5 * (Pw / 735.5 / spec.kg * 1000 / 330) ** .35, 7.5, 18) * (1 - wetK * .12 - snowK * .25), bmax = 40 * spec.brake / 12 * (1 + upg('fren') * .05) * (1 - wetK * .22) * (1 - snowK * .4);
+  let ax = save.set.manual && rx > 1.005 ? 0 : A0 * P.thr * Math.max(0, 1 - av / vm) ** .78;
+  ax += P.nit * 5 * clamp((vm * 1.06 - av) / 6) - ((1 - P.thr) * 4.2 + (av > vm && P.nit < .3 ? 2 : 0)) * Math.sign(P.v) * clamp(av) - G * Math.sin(Math.atan(fr.g)) * .25;
   if (P.v > .4 || P.brk < .1) ax -= (P.brk * bmax + inp.hb * 4.5) * Math.sign(P.v || 1) * (av > .1 ? 1 : 0); else if (P.brk > .3 && P.thr < .2 && !dead) ax = P.v > -6 ? -2.5 : 0;
   const pv = P.v; P.v += ax * dt; if (pv > 0 && P.v < 0 && P.brk < .3) P.v = 0; P.ax = damp(P.ax, (P.v - pv) / dt, 9, dt);
   // Yanal
-  // Pahalı araç daha çevik; yüksek hızda yanal güç artar ki şerit değiştirme uzamasın
-  const as = save.set.assist, cvk = (1 + .55 * Math.sqrt(spec.fiyat / 260000)) * (1 + .7 * clamp((av - 40) / 90)), aMax = mu * G * .82 * ag * cvk * (1 - .35 * P.brk * (as > .9 ? .3 : 1)), k1 = as > .9 ? 3.6 : as > .4 ? 2 : 1.2, kc = as > .9 ? 1 : as > .4 ? .6 : 0;
-  const yMax = Math.min(aMax / Math.max(av, 5), av / 2.7 * (.4 + .15 * ag)), hb = inp.hb && av > 8 ? 1.7 : 1;
-  let yaw = P.steer * yMax * (as > .9 ? .98 : .85) * hb * Math.sign(P.v || 1); const yc = -fr.k * P.v * kc; let want = yaw; const viraj = -fr.k * P.v * (1 - kc) * (P.steer * fr.k < 0 ? Math.abs(P.steer) : 0); const lim = aMax * (inp.hb ? .8 : 1) / Math.max(av, 5), sl = Math.max(0, Math.abs(want) / Math.max(lim, .001) - 1);
-  want = clamp(want, -lim, lim) + yc + viraj; P.psi += (want + fr.k * P.v - k1 * P.psi) * dt; P.psi = clamp(P.psi, -.75, .75); P.aLat = damp(P.aLat, (want - k1 * P.psi * .5) * P.v, 8, dt);
-  P.slip = damp(P.slip, clamp(sl * 1.3 + (inp.hb && av > 5 ? .8 : 0) + (P.brk > .9 && av > 9 ? .28 : 0) + (F / spec.kg > mu * G * (.44 + awd * .48) && P.thr > .8 && av < 22 ? .5 : 0)), 9, dt);
-  P.slide = damp(P.slide, (inp.hb && av > 8 ? P.steer * .30 : P.steer * sl * .14), 4, dt);
+  // Yanal: direksiyon açısı yana gidiş hızını belirler; tepki her hızda aynıdır, pahalı araç daha çeviktir. Takip kapalıyken viraj aracı dışa taşır
+  const as = save.set.assist, kc = as > .9 ? 1 : as > .4 ? .6 : 0, U = (5.2 + 2.3 * Math.sqrt(spec.fiyat / 260000)) * ag * (1 + upg('lastik') * .03) * (1 - wetK * .1) * (1 - snowK * .2);
+  const hbk = inp.hb && av > 8, rt = Math.abs(ti) > .04 ? 7 : 5.5, hedef = P.steer * Math.min(U, av * .32) * (hbk ? 1.35 : 1) / Math.max(av, 3) * Math.sign(P.v || 1), dm = .4 * U * rt / Math.max(av, 3), dps = (hedef - P.psi) * rt;
+  P.psi = clamp(P.psi + (dps + clamp(fr.k * P.v * (1 - kc), -dm, dm)) * dt, -.75, .75); P.aLat = damp(P.aLat, clamp(dps * P.v, -12, 12), 8, dt);
+  P.slip = damp(P.slip, clamp((hbk ? .8 : 0) + (P.brk > .9 && av > 12 ? .4 : 0) + (Math.abs(P.steer) > .95 && av > 30 ? .15 : 0)), 9, dt);
+  P.slide = damp(P.slide, hbk ? P.steer * .30 : 0, 4, dt);
   P.d += P.v * Math.sin(P.psi) * dt + P.slide * av * -.05 * dt; P.s += P.v * Math.cos(P.psi) / (1 + fr.k * P.d) * dt; P.roll += P.v * dt;
   // Bariyer
   const lm = HALF - .32 - mdl.W / 2; P.scrape = damp(P.scrape, 0, 8, dt);
-  if (Math.abs(P.d) > lm) { const sg = Math.sign(P.d), vn = Math.max(0, P.v * Math.sin(P.psi) * sg); P.d = sg * lm; if (vn > .5) { damage(vn * vn * .006 / ag + .003); if (vn > 2.4) { snd.crash(clamp(vn / 9, .15, 1)); P.shake = clamp(vn / 6, .2, 1.2); buzz(50); } P.v *= 1 - clamp(vn * .035, 0, .45); } P.psi = -sg * Math.min(.06, Math.abs(P.psi) * .3 + .008); P.v -= P.v * .10 * dt; P.scrape = av > 6 ? 1 : 0; if (Math.random() < dt * 60 && av > 8) sparks(sg * mdl.W / 2, (Math.random() - .5) * mdl.L, 3); }
+  if (Math.abs(P.d) > lm) { const sg = Math.sign(P.d), vn = Math.max(0, P.v * Math.sin(P.psi) * sg); P.d = sg * lm; if (vn > .5) { damage(vn * vn * .003 + .003); if (vn > 2.4) { snd.crash(clamp(vn / 9, .15, 1)); P.shake = clamp(vn / 6, .2, 1.2); buzz(50); } P.v *= 1 - clamp(vn * .035, 0, .45); } P.psi = -sg * Math.min(.06, Math.abs(P.psi) * .3 + .008); P.v -= P.v * .10 * dt; P.scrape = av > 6 ? 1 : 0; if (Math.random() < dt * 60 && av > 8) sparks(sg * mdl.W / 2, (Math.random() - .5) * mdl.L, 3); }
   // Süspansiyon yayları
   const tx = clamp(P.ax, -12, 9) * .0042, tz = clamp(P.aLat, -11, 11) * .0052; P.vrx += ((tx - P.rx) * 95 - P.vrx * 11) * dt; P.vrz += ((tz - P.rz) * 80 - P.vrz * 10) * dt; P.rx += P.vrx * dt; P.rz += P.vrz * dt;
   if (Math.abs(P.steer) > .55 && av > 14 && Math.abs(P.psi) > .02) { P.sig = Math.sign(P.steer); P.sigT = 1; } else if ((P.sigT -= dt) < 0) P.sig = 0;
@@ -354,7 +353,7 @@ function visuals(dt) {
   const lk = look; if (!lk.drag) { lk.tx = damp(lk.tx, 0, 2.2, dt); lk.ty = damp(lk.ty, 0, 2.2, dt); } lk.x = damp(lk.x, lk.tx, 12, dt); lk.y = damp(lk.y, lk.ty, 12, dt);
   const fov = (camMode === 2 ? 56 : W / H > 1.9 ? 56 : 61) + clamp(P.v / 85) * 7 + P.nit * 6; cam.fov = damp(cam.fov, fov, 5, dt); cam.updateProjectionMatrix(); cock.cam.fov = cam.fov; cock.cam.updateProjectionMatrix();
   const sh = P.shake * .035, hx = clamp(-P.aLat * .0038, -.04, .04) + noise1(T * 24, 21) * sh, hy = -Math.abs(P.vrx) * .01 + noise1(T * 27, 23) * sh + b1 * 1.6, hz = clamp(-P.ax * .006, -.05, .06);
-  const pit = -.075 + lk.y + noise1(T * 22, 25) * sh * .6, yw = -P.steer * .05 - lk.x + noise1(T * 20, 26) * sh * .6;
+  const pit = -.075 + lk.y + noise1(T * 22, 25) * sh * .6, yw = -P.steer * .012 - lk.x + noise1(T * 20, 26) * sh * .6;
   const eyeP = cock.eye; sky.mesh.position.copy(carP); sky.u.uTime.value = T;
   if (camMode < 2) {
     if (inC) tmp.set(eyeP.x + hx, eyeP.y + hy, eyeP.z + hz); else tmp.set(0, mdl.wsY + .22 + hy * .5, mdl.wsZ - .25); cam.position.copy(tmp).applyMatrix4(carM); tq.setFromEuler(eul.set(inC ? pit : -.03 + lk.y, yw, 0)); cam.quaternion.copy(carQ).multiply(tq);
