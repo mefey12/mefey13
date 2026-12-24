@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Makas, kokpitten araba oyunu</title>
+<meta name="description" content="Direksiyon koltuğundan trafikte makas atılan, tarayıcıda çalışan 3D araba oyunu.">
+<meta name="theme-color" content="#17191b">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f5c518'/%3E%3Cpath d='M7 26 13 6h3l-6 20zM17 26 23 6h3l-6 20z' fill='%2314171a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+<style>
+@font-face{font-family:Saira;font-weight:100 900;font-stretch:50% 125%;font-display:swap;src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/saira@5.3.1/files/saira-latin-ext-wdth-normal.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20C0}
+@font-face{font-family:Saira;font-weight:100 900;font-stretch:50% 125%;font-display:swap;src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/saira@5.3.1/files/saira-latin-wdth-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+2000-206F,U+2122}
+:root{--ink:#14171a;--chalk:#f1efe8;--mute:#a9aca9;--line:#f5c518;--stop:#e5301f;--pane:rgba(20,23,26,.82);--e:max(16px,env(safe-area-inset-left));--er:max(16px,env(safe-area-inset-right))}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:#17191b;color:var(--chalk);font:500 15px/1.35 Saira,"Segoe UI",sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--line);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.ov{position:fixed;inset:0;display:none}
+[data-s=menu] #menu,[data-s=run] #hud,[data-s=load] #load,[data-s=pause] #pause,[data-s=end] #end{display:flex}
+#load{align-items:center;justify-content:center;background:#17191b;font-size:1.2rem;padding:2rem;text-align:center}
+.cta{background:var(--line);color:var(--ink);font-weight:800;font-stretch:112%;font-size:1.15rem;padding:.7em 1.5em;border-radius:4px;min-height:48px}
+.cta:hover:not(:disabled){background:#ffd63d}
+.sec{padding:.6em 1.1em;min-height:44px;border-radius:4px;background:rgba(241,239,232,.13);font-weight:600}
+.sec:hover{background:rgba(241,239,232,.22)}
+
+/* Menü */
+#menu{flex-direction:column;pointer-events:none}
+#menu button,#menu input,#menu .scroll{pointer-events:auto}
+header{display:flex;align-items:center;gap:clamp(10px,2.4vw,32px);padding:12px var(--er) 10px var(--e)}
+h1{font-size:clamp(1.5rem,3.4vw,2.5rem);font-weight:900;font-stretch:125%;line-height:1;letter-spacing:-.02em;display:flex;align-items:center;gap:.28em}
+h1::before{content:"";width:.62em;height:.86em;background:linear-gradient(var(--line),var(--line)) 0 0/36% 100% no-repeat,linear-gradient(var(--line),var(--line)) 100% 0/36% 100% no-repeat;transform:skewX(-17deg)}
+nav{display:flex;gap:2px;margin-left:auto}
+nav button{padding:.5em .95em;min-height:44px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent}
+nav button[aria-selected=true]{color:var(--chalk);border-color:var(--line)}
+#cash{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+#menu section{flex:1;min-height:0;display:flex;padding:0 var(--er) max(14px,env(safe-area-inset-bottom)) var(--e)}
+#t-garaj{justify-content:space-between;align-items:flex-end;gap:16px}
+.card{width:min(394px,46vw);padding:3px;margin-left:-3px;max-height:100%;overflow:auto;pointer-events:auto;touch-action:pan-y}
+#cCls{color:var(--line);font-weight:600}
+#cName{font-size:clamp(1.7rem,4.4vw,3.1rem);font-weight:800;font-stretch:108%;line-height:1.02;letter-spacing:-.015em}
+#cNote{color:#cfd0cb;margin:.35em 0 .8em;max-width:34ch}
+.st{display:grid;grid-template-columns:4.6em 1fr 5.4em;gap:10px;align-items:center;margin:.28em 0}
+.st i{height:5px;background:rgba(241,239,232,.18);overflow:hidden}.st u{display:block;height:100%;background:var(--chalk);transform-origin:0 50%;transition:transform .35s}
+.st b{font-weight:600;font-variant-numeric:tabular-nums}
+#cCol{display:flex;flex-wrap:wrap;gap:4px;margin:.7em 0}
+#cCol button{width:32px;height:32px;border-radius:50%;background:var(--c);border:3px solid #17191b;box-shadow:0 0 0 1px rgba(255,255,255,.28)}
+#cCol button[aria-pressed=true]{box-shadow:0 0 0 3px var(--line)}
+#cUp{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.up{background:rgba(20,23,26,.72);border-radius:4px;padding:.45em .3em;display:grid;gap:1px;text-align:center;line-height:1.25}
+.up:hover:not(:disabled){background:#30353a}.up em{font-style:normal;font-size:.72rem;color:var(--line);letter-spacing:.12em}.up b{font-size:.86rem;font-weight:600}
+.side{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.ar{width:52px;height:52px;border-radius:4px;background:rgba(241,239,232,.13);display:grid;place-items:center}.ar:hover{background:rgba(241,239,232,.24)}
+.ar svg,.tb svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.scroll{overflow:auto;touch-action:pan-y;background:var(--pane);border-radius:6px;padding:14px 16px;width:min(760px,100%);max-height:100%;margin-right:auto}
+.scroll h2{font-size:1rem;font-weight:700;margin:.9em 0 .45em}.scroll h2:first-child{margin-top:0}
+.ops{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}.ops.n{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
+.op{text-align:left;padding:.6em .8em;border-radius:4px;background:rgba(241,239,232,.09);display:grid;gap:2px;align-content:start;min-height:44px;border-left:4px solid transparent}
+.op:hover{background:rgba(241,239,232,.16)}.op[aria-pressed=true]{background:rgba(245,197,24,.17);border-color:var(--line)}
+.op b{font-weight:700}.op span{font-size:.85rem;color:#c6c8c3;line-height:1.3}
+#t-yol,#t-gorev,#t-ayar{gap:14px;align-items:flex-end}
+#t-yol .cta{flex:none;font-size:1.5rem}
+.mi{width:100%;display:grid;grid-template-columns:2.2em 1fr auto;gap:0 12px;text-align:left;padding:.65em .6em;align-items:center;border-top:1px solid rgba(241,239,232,.14)}
+.mi:hover:not(:disabled){background:rgba(241,239,232,.1)}.mi i{grid-row:span 2;font-style:normal;font-weight:800;font-size:1.4rem;text-align:center;color:var(--line)}.mi span{grid-column:2;color:#c6c8c3;font-size:.9rem}.mi em{grid-column:3;grid-row:1/span 2;font-style:normal;font-weight:700}.mi.ok em{color:#8fd694}
+#sVol{width:min(320px,100%);height:32px;accent-color:var(--line);touch-action:auto}
+.kb{color:#c6c8c3;font-size:.9rem;margin-top:1em;max-width:70ch}
+
+/* Sürüş ekranı */
+#hud{pointer-events:none;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px rgba(0,0,0,.75)}
+#hud button{pointer-events:auto}
+.tl{position:absolute;left:var(--e);top:10px}
+#score{font-size:clamp(1.5rem,3.2vw,2.3rem);font-weight:800;line-height:1}
+#dist{color:#dfe0db;font-weight:600}
+.cb{display:flex;align-items:center;gap:8px;height:1.9rem}#combo{font-weight:900;font-size:1.5rem;font-stretch:118%;color:var(--line);min-width:2ch}
+.cb i{width:74px;height:4px;overflow:hidden}#comboB{display:block;height:100%;background:var(--line);transform-origin:0 50%;transform:scaleX(0)}
+.tc{position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center}
+#timer{display:none;font-size:clamp(1.7rem,4vw,2.7rem);font-weight:800;line-height:1}.timed #timer{display:block}#timer.low{color:#ff6a55}
+#goal{font-weight:600}#progW{width:200px;height:5px;background:rgba(0,0,0,.45);margin:4px auto}#prog{height:100%;background:var(--line);transform-origin:0 50%}
+.trr{position:absolute;right:var(--er);top:10px;display:flex;gap:6px}
+.ib{min-width:48px;height:44px;border-radius:4px;background:rgba(20,23,26,.55);font-weight:700;padding:0 .8em}.ib:hover{background:rgba(20,23,26,.8)}
+.br{position:absolute;right:var(--er);bottom:16px;text-align:right}.cock .br{display:none}
+#spd{font-size:clamp(2.6rem,6vw,4.4rem);font-weight:800;line-height:.9}#gear{color:var(--line);font-weight:800;font-size:1.5rem;margin-left:.35em}
+.mt{display:grid;grid-template-columns:auto 130px;gap:4px 8px;align-items:center;font-size:.85rem;margin-top:6px}.mt i{height:6px;background:rgba(0,0,0,.5);overflow:hidden}.mt u{display:block;height:100%;transform-origin:0 50%;background:#4cc3ee}#hp{background:#74cf7c}#hp.low{background:var(--stop)}
+#toast{position:absolute;left:50%;top:21%;transform:translateX(-50%);text-align:center;opacity:0;white-space:nowrap}#toast b{display:block;font-size:clamp(1.5rem,4vw,2.7rem);font-weight:900;font-stretch:114%;line-height:1.05}#toast span{font-weight:700;font-size:1.1rem;color:var(--line)}
+#toast.on{opacity:1;animation:pop .22s ease-out}#toast.sm b{font-size:clamp(1.3rem,3vw,2rem)}
+@keyframes pop{from{opacity:0;transform:translateX(-50%) scale(1.22)}}
+.touch{display:none}
+@media(pointer:coarse){.touch{display:block}.br{bottom:auto;top:10px}.trr{right:auto;left:calc(var(--e) + 104px)}.trr .ib{padding:0 .6em;min-width:44px}}
+.tb{position:absolute;display:grid;place-items:center;border-radius:12px;background:rgba(20,23,26,.42);border:2px solid rgba(241,239,232,.34);color:var(--chalk);font-weight:700;touch-action:none}
+.tb.on{background:rgba(245,197,24,.55);border-color:var(--line)}.tb svg{width:38px;height:38px}
+.tL{left:var(--e);bottom:18px;width:88px;height:96px}.tR{left:calc(var(--e) + 98px);bottom:18px;width:88px;height:96px}
+.tG{right:var(--er);bottom:18px;width:78px;height:124px}.tB{right:calc(var(--er) + 88px);bottom:18px;width:88px;height:86px}
+.tN{right:calc(var(--er) + 88px);bottom:114px;width:88px;height:48px}.tH{left:var(--e);bottom:124px;width:70px;height:44px}
+.tilt .tL,.tilt .tR{display:none}.gaz .tG{display:none}.gaz .tB{right:var(--er);height:112px}.gaz .tN{right:var(--er);bottom:140px}
+
+.dlg{align-items:center;justify-content:center;background:rgba(12,14,16,.62)}
+.dlg>div{background:var(--ink);border-radius:8px;border-top:6px solid var(--line);padding:clamp(14px,3vh,26px) clamp(18px,3vw,32px);width:min(470px,92vw);max-height:96vh;overflow:auto;touch-action:pan-y}
+.dlg h2{font-size:clamp(1.5rem,4vw,2.2rem);font-weight:800;font-stretch:110%;line-height:1.05}
+#endS{color:var(--line);font-weight:700;font-size:1.1rem;margin-bottom:.5em}
+#endL{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}#endL div{display:flex;justify-content:space-between;gap:8px;padding:.3em 0;border-bottom:1px solid rgba(241,239,232,.14)}#endL span{color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+#rot{position:fixed;inset:0;background:#17191b;display:none;align-items:center;justify-content:center;text-align:center;padding:2rem;font-size:1.25rem;font-weight:600}
+@media(pointer:coarse) and (orientation:portrait){[data-s=run] #rot,[data-s=load] #rot{display:flex}}
+@media(max-height:460px){body{font-size:13.5px}header{padding-top:6px;padding-bottom:4px}#cNote{display:none}.st{margin:.1em 0}#cCol{margin:.4em 0}#cCol button{width:27px;height:27px}.scroll{padding:10px 12px}.up{padding:.25em}}
+@media(max-width:640px){header{flex-wrap:wrap}nav{order:3;width:100%;justify-content:space-between}nav button{padding:.4em .5em}#cash{margin-left:auto}#t-garaj,#t-yol{flex-direction:column;align-items:stretch;justify-content:flex-end}.card{width:100%;background:var(--pane);padding:12px;border-radius:6px}.scroll{flex:0 1 auto}.side{justify-content:space-between}#cGo{flex:1}}
+@media(prefers-reduced-motion:reduce){#toast.on{animation:none}.st u{transition:none}}
+</style>
+</head>
+<body data-s="load">
+<canvas id="c" aria-label="Oyun görüntüsü"></canvas>
+
+<div id="menu" class="ov">
+  <header>
+    <h1>MAKAS</h1>
+    <nav role="tablist">
+      <button role="tab" data-tab="garaj" aria-selected="true">Garaj</button>
+      <button role="tab" data-tab="yol" aria-selected="false">Yol</button>
+      <button role="tab" data-tab="gorev" aria-selected="false">Görevler</button>
+      <button role="tab" data-tab="ayar" aria-selected="false">Ayarlar</button>
+    </nav>
+    <div id="cash"></div>
+  </header>
+  <section id="t-garaj">
+    <div class="card">
+      <p id="cCls"></p><h2 id="cName"></h2><p id="cNote"></p>
+      <div id="cStat"></div><div id="cCol"></div><div id="cUp"></div>
+    </div>
+    <div class="side">
+      <button class="ar" id="cPrev" aria-label="Önceki araç"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="ar" id="cNext" aria-label="Sonraki araç"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="cta" id="cGo"></button>
+    </div>
+  </section>
+  <section id="t-yol" hidden>
+    <div class="scroll">
+      <h2>Oyun türü</h2><div class="ops" id="oMod"></div>
+      <h2>Harita</h2><div class="ops" id="oMap"></div>
+      <h2>Saat</h2><div class="ops n" id="oTime"></div>
+      <h2>Hava</h2><div class="ops n" id="oWx"></div>
+    </div>
+    <button class="cta" id="go">Sür</button>
+  </section>
+  <section id="t-gorev" hidden><div class="scroll" id="mList"></div></section>
+  <section id="t-ayar" hidden>
+    <div class="scroll">
+      <h2>Grafik kalitesi</h2><div class="ops n" id="sTier"></div>
+      <h2>Direksiyon desteği</h2><div class="ops n" id="sAs"></div>
+      <div id="sTiltW"><h2>Telefonda direksiyon</h2><div class="ops n" id="sTilt"></div></div>
+      <h2>Gaz</h2><div class="ops n" id="sGaz"></div>
+      <h2>Vites</h2><div class="ops n" id="sGear"></div>
+      <h2>Trafik</h2><div class="ops n" id="sDens"></div>
+      <h2><label for="sVol">Ses</label></h2><input type="range" id="sVol" min="0" max="1" step=".05">
+      <p class="kb">Klavye: yön tuşları veya WASD ile sür, Boşluk el freni, Shift nitro, C kamera, F selektör, H korna, L far, Q ve E vites, P duraklat. Oyun kolu da çalışır. Etrafa bakmak için ekranı sürükle.</p>
+      <p style="margin-top:12px"><button class="sec" id="sReset">Kaydı sıfırla</button></p>
+    </div>
+  </section>
+</div>
+
+<div id="hud" class="ov">
+  <div class="tl"><div id="score">0</div><div id="dist"></div><div class="cb"><span id="combo"></span><i><u id="comboB"></u></i></div></div>
+  <div class="tc"><div id="timer"></div><div id="goal"></div><div id="progW" hidden><div id="prog"></div></div></div>
+  <div class="trr"><button class="ib" id="bFlash">Selektör</button><button class="ib" id="bCam">Kamera</button><button class="ib" id="bPause" aria-label="Duraklat">II</button></div>
+  <div id="toast" role="status"><b></b><span></span></div>
+  <div class="br"><div><span id="spd">0</span><span id="gear"></span></div><div class="mt"><span>nitro</span><i><u id="nit"></u></i><span>gövde</span><i><u id="hp"></u></i></div></div>
+  <div class="touch">
+    <button class="tb tH" data-t="h">Korna</button>
+    <button class="tb tL" data-t="l" aria-label="Sola"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="tb tR" data-t="r" aria-label="Sağa"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button class="tb tN" data-t="n">Nitro</button><button class="tb tB" data-t="b">Fren</button><button class="tb tG" data-t="g">Gaz</button>
+  </div>
+</div>
+
+<div id="pause" class="ov dlg"><div><h2>Mola</h2><div class="row"><button class="cta" id="pGo">Devam et</button><button class="sec" id="pRe">Baştan başla</button><button class="sec" id="pMenu">Garaja dön</button></div></div></div>
+<div id="end" class="ov dlg"><div><h2 id="endT"></h2><p id="endS"></p><div id="endL"></div><div class="row"><button class="cta" id="endRe">Tekrar sür</button><button class="cta" id="endNext" hidden>Sonraki görev</button><button class="sec" id="endMenu">Garaja dön</button></div></div></div>
+<div id="load" class="ov"><p>Yol hazırlanıyor</p></div>
+<div id="rot">Oyun yatay ekranda oynanır. Telefonu yan çevir.</div>
+<noscript>Bu oyun JavaScript ister.</noscript>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
