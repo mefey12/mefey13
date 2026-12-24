@@ -1,8 +1,8 @@
 // Çevrimdışı açılış: oyunun kendi dosyaları önce ağdan (güncel kalsın), sürümü sabit CDN dosyaları önce kopyadan
-const KOPYA = 'makas-v6', CDN = 'https://cdn.jsdelivr.net/';
+const KOPYA = 'makas-v7', CDN = 'https://cdn.jsdelivr.net/';
 const DOSYA = ['./', 'manifest.webmanifest', 'ikon/ikon-192.png', ...['game', 'garage', 'cars', 'cockpit', 'road', 'fx', 'audio', 'util'].map((n) => `js/${n}.js`)];
 
-self.addEventListener('install', (e) => e.waitUntil(caches.open(KOPYA).then((c) => c.addAll(DOSYA)).then(() => self.skipWaiting())));
+self.addEventListener('install', (e) => e.waitUntil(caches.open(KOPYA).then((c) => c.addAll(DOSYA.map((d) => new Request(d, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('makas-') && n !== KOPYA).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 // Sayfa, yüklediği CDN dosyalarını bildirir; ilk ziyarette de kopyalanmış olurlar
 self.addEventListener('message', (e) => {
@@ -15,6 +15,6 @@ self.addEventListener('fetch', (e) => {
   if (u.origin !== location.origin) return;
   e.respondWith((async () => {
     const c = await caches.open(KOPYA);
-    try { const r = await fetch(e.request); if (r.ok) c.put(e.request, r.clone()); return r; } catch (h) { const r = await c.match(e.request, { ignoreSearch: true }); if (r) return r; throw h; }
+    try { const r = await fetch(e.request.url, { cache: 'no-cache' }); if (r.ok) c.put(e.request, r.clone()); return r; } catch (h) { const r = await c.match(e.request, { ignoreSearch: true }); if (r) return r; throw h; }
   })());
 });
