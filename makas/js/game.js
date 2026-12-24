@@ -11,10 +11,11 @@ const tr = (n) => Math.round(n).toLocaleString('tr-TR');
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 
 /* ================= Kayıt ================= */
-const DEF = { cash: 1500, owned: ['serce'], car: 'serce', renk: {}, up: {}, done: {}, best: {}, sel: { mod: 'sonsuz', map: 'otoyol', time: 'gunduz', wx: 'acik' }, set: { tier: 'oto', vol: .8, assist: 1, yon: '', cev: 1, sag: false, manual: false, dens: 1, cam: 0, gaz: false } };
+const DEF = { cash: 1500, owned: ['serce'], car: 'serce', renk: {}, up: {}, done: {}, best: {}, sel: { mod: 'sonsuz', map: 'otoyol', time: 'gunduz', wx: 'acik' }, set: { tier: 'oto', vol: .8, assist: 1, yon: '', cev: 1, sag: false, manual: false, dens: 1, cam: 0, gaz: false, sinirsiz: false } };
 let save = structuredClone(DEF);
 try { const s = JSON.parse(localStorage.getItem('makas1') || 'null'); if (s) save = { ...save, ...s, set: { ...save.set, ...s.set }, sel: { ...save.sel, ...s.sel } }; } catch { save = structuredClone(DEF); }
 if (save.set.tilt) { save.set.yon = 'egim'; } delete save.set.tilt;
+const param = () => save.set.sinirsiz ? Infinity : save.cash, ode = (n) => { if (!save.set.sinirsiz) save.cash -= n; };
 const store = () => { try { localStorage.setItem('makas1', JSON.stringify(save)); } catch (e) { console.warn('Kayıt yazılamadı', e); } };
 
 const TIERS = {
@@ -435,16 +436,16 @@ function hud(dt) {
 function pause() { if (state === 'run') { state = 'pause'; snd.play(false); document.body.dataset.s = 'pause'; } else if (state === 'pause') { state = 'run'; snd.play(true); document.body.dataset.s = 'run'; last = 0; } }
 function menu(tab) { state = 'menu'; snd.play(false); document.body.dataset.s = 'menu'; pickCar(viewCar); pipe.setScenes(gar, gcam); pipe.showCockpit = false; tabs(tab || curTab); }
 let viewCar = save.car, curTab = 'garaj';
-function tabs(t) { curTab = t; for (const b of $$('nav button')) b.setAttribute('aria-selected', b.dataset.tab === t); for (const s of $$('#menu section')) s.hidden = s.id !== 't-' + t; $('#cash').textContent = tr(save.cash) + ' ₺'; ({ garaj: uiGarage, yol: uiRoad, gorev: uiMis, ayar: uiSet })[t](); }
+function tabs(t) { curTab = t; for (const b of $$('nav button')) b.setAttribute('aria-selected', b.dataset.tab === t); for (const s of $$('#menu section')) s.hidden = s.id !== 't-' + t; $('#cash').textContent = save.set.sinirsiz ? 'Sınırsız ₺' : tr(save.cash) + ' ₺'; ({ garaj: uiGarage, yol: uiRoad, gorev: uiMis, ayar: uiSet })[t](); }
 const UP = { motor: 'Motor', fren: 'Fren', lastik: 'Lastik', nitro: 'Nitro' }, COL = ['#c8231f', '#e2480f', '#e0a100', '#2f6b3f', '#1d4f91', '#0f8a8a', '#5a2a6e', '#dfe5e8', '#7b8187', '#15171a'];
 function uiGarage() {
   if (spec.id !== viewCar) pickCar(viewCar); const own = save.owned.includes(spec.id), i = PLAYER_CARS.indexOf(spec); $('#cName').textContent = spec.ad; $('#cCls').textContent = `${spec.sinif}, ${i + 1}/${PLAYER_CARS.length}`; $('#cNote').textContent = spec.notr;
-  const u = (k) => upg(k), st = [['Güç', `${Math.round(spec.hp * (1 + u('motor') * .07))} bg`, (spec.hp * (1 + u('motor') * .07) / 3300) ** .5], ['Son hız', `${spec.vmax} km/sa`, spec.vmax / 510], ['Fren', '', spec.brake * (1 + u('fren') * .06) / 15.5], ['Tutunma', '', spec.mu * (1 + u('lastik') * .035) / 1.4]];
+  const u = (k) => upg(k), st = [['Güç', `${tr(spec.hp * (1 + u('motor') * .07))} bg`, (spec.hp * (1 + u('motor') * .07) / 3300) ** .5], ['Son hız', `${spec.vmax} km/sa`, spec.vmax / 510], ['Fren', '', spec.brake * (1 + u('fren') * .06) / 15.5], ['Tutunma', '', spec.mu * (1 + u('lastik') * .035) / 1.4]];
   $('#cStat').replaceChildren(...st.map(([a, b, k]) => { const d = el('div', 'st'); const t = el('i'); const f = el('u'); f.style.transform = `scaleX(${clamp(k)})`; t.append(f); d.append(el('span', '', a), t, el('b', '', b)); return d; }));
   $('#cCol').replaceChildren(...COL.map((c) => { const b = el('button'); b.style.setProperty('--c', c); b.ariaLabel = 'Renk ' + c; b.setAttribute('aria-pressed', (save.renk[spec.id] || spec.renk) === c); b.onclick = () => { save.renk[spec.id] = c; paintMat.color.set(c); store(); uiGarage(); }; return b; }));
-  $('#cUp').hidden = !own; $('#cUp').replaceChildren(...Object.entries(UP).map(([k, n]) => { const l = upg(k), cost = Math.round((350 + spec.fiyat * .045) * (l + 1) / 50) * 50, b = el('button', 'up'); b.append(el('span', '', n), el('em', '', '●'.repeat(l) + '○'.repeat(4 - l)), el('b', '', l > 3 ? 'tam' : tr(cost) + ' ₺')); b.disabled = l > 3 || save.cash < cost; b.onclick = () => { save.cash -= cost; (save.up[spec.id] ||= {})[k] = l + 1; store(); snd.win(); tabs('garaj'); }; return b; }));
+  $('#cUp').hidden = !own; $('#cUp').replaceChildren(...Object.entries(UP).map(([k, n]) => { const l = upg(k), cost = Math.round((350 + spec.fiyat * .045) * (l + 1) / 50) * 50, b = el('button', 'up'); b.append(el('span', '', n), el('em', '', '●'.repeat(l) + '○'.repeat(4 - l)), el('b', '', l > 3 ? 'tam' : tr(cost) + ' ₺')); b.disabled = l > 3 || param() < cost; b.onclick = () => { ode(cost); (save.up[spec.id] ||= {})[k] = l + 1; store(); snd.win(); tabs('garaj'); }; return b; }));
   $('#cDene').hidden = own; $('#cDene').onclick = () => go({ ...save.sel, mod: 'serbest', dene: true });
-  const go = $('#cGo'); go.textContent = own ? 'Yola çık' : `Satın al, ${tr(spec.fiyat)} ₺`; go.disabled = !own && save.cash < spec.fiyat; go.onclick = () => { if (own) { save.car = spec.id; store(); tabs('yol'); } else { save.cash -= spec.fiyat; save.owned.push(spec.id); save.car = spec.id; store(); snd.win(); tabs('garaj'); } };
+  const go = $('#cGo'); go.textContent = own ? 'Yola çık' : `Satın al, ${tr(spec.fiyat)} ₺`; go.disabled = !own && param() < spec.fiyat; go.onclick = () => { if (own) { save.car = spec.id; store(); tabs('yol'); } else { ode(spec.fiyat); save.owned.push(spec.id); save.car = spec.id; store(); snd.win(); tabs('garaj'); } };
 }
 const step = (d) => { const i = PLAYER_CARS.findIndex((c) => c.id === viewCar); viewCar = PLAYER_CARS[(i + d + PLAYER_CARS.length) % PLAYER_CARS.length].id; if (save.owned.includes(viewCar)) { save.car = viewCar; store(); } uiGarage(); };
 const opt = (box, items, cur, cb) => $(box).replaceChildren(...items.map(([k, a, b]) => { const x = el('button', 'op'); x.setAttribute('aria-pressed', k === cur); x.append(el('b', '', a)); if (b) x.append(el('span', '', b)); x.onclick = () => { snd.ui(); cb(k); }; return x; }));
@@ -457,6 +458,7 @@ function uiSet() {
   const s = save.set, w = (k, r) => (v) => { s[k] = v; store(); if (r) location.reload(); else uiSet(); }; $('#yNot').textContent = '';
   opt('#sTier', [['oto', `Otomatik (${TIERS[tierId].ad})`], ...Object.entries(TIERS).map(([k, t]) => [k, t.ad])], s.tier, (v) => { delete save.autoTier; w('tier', true)(v); }); opt('#sAs', [[1, 'Yüksek'], [.5, 'Az'], [0, 'Kapalı']], s.assist, w('assist')); opt('#sGear', [[false, 'Otomatik'], [true, 'Manuel']], s.manual, w('manual')); opt('#sDens', [[.5, 'Seyrek'], [1, 'Yoğun'], [1.4, 'Çok yoğun']], s.dens, w('dens')); opt('#sGaz', [[false, 'Elle'], [true, 'Kendiliğinden']], s.gaz, w('gaz'));
   opt('#sCev', [[0, 'Sakin'], [1, 'Çevik'], [2, 'Çok çevik']], s.cev, w('cev')); opt('#sSag', [[false, 'Solda'], [true, 'Sağda']], s.sag, (v) => { w('sag')(v); setYon(yon); });
+  opt('#sPara', [[false, 'Normal'], [true, 'Sınırsız']], s.sinirsiz, (v) => { s.sinirsiz = v; store(); tabs('ayar'); });
   uiYon('#sYon'); $('#sVol').value = s.vol; $('#sYonW').hidden = !TOUCH; $('#sKur').hidden = !!window.MakasApp || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 }
 /* Telefonda yönlendirme: direksiyon, yön tuşları, kaydırma, eğme */

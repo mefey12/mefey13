@@ -1,5 +1,5 @@
 // Çevrimdışı açılış: oyunun kendi dosyaları önce ağdan (güncel kalsın), sürümü sabit CDN dosyaları önce kopyadan
-const KOPYA = 'makas-v2', CDN = 'https://cdn.jsdelivr.net/';
+const KOPYA = 'makas-v3', CDN = 'https://cdn.jsdelivr.net/';
 const DOSYA = ['./', 'manifest.webmanifest', 'ikon/ikon-192.png', ...['game', 'garage', 'cars', 'cockpit', 'road', 'fx', 'audio', 'util'].map((n) => `js/${n}.js`)];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(KOPYA).then((c) => c.addAll(DOSYA)).then(() => self.skipWaiting())));

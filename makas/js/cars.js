@@ -16,7 +16,7 @@ export function buildCar(s, lo = false) {
   const ef = (u) => clamp((.14 - u) / .14), er = (u) => clamp((u - .86) / .14);
   const hw = (u) => hwM * (1 - .12 * ef(u) ** 2 - .10 * er(u) ** 2);
   const nose = s.nose ?? 1;
-  const zoff = (u, f, t) => ef(u) ** 3 * nose * (.24 * f * f + .16 * (2 * t - .8) ** 2) - er(u) ** 3 * (.17 * f * f + .1 * (2 * t - 1) ** 2);
+  const zoff = (u, f, t) => ef(u) ** 1.1 * nose * (.24 * f * f + .16 * (2 * t - .8) ** 2) - er(u) ** 1.3 * (.17 * f * f + .1 * (2 * t - 1) ** 2);
   const prof = s.boxy ? curve([[0, .97], [.1, 1], [.9, .995], [1, .985]]) : curve([[0, .925], [.16, .98], [.42, 1], [.60, .985], [.66, .994], [.86, .962], [1, .90]]);
   const R = wr + .065;
   const bottom = (u) => {
@@ -163,7 +163,7 @@ export function buildCar(s, lo = false) {
   { const y0 = sill - .03, y1 = Math.min(.54 + sill * .2, T(.06) - .12); trim.box(0, (y0 + y1) / 2, 0, W * .70, y1 - y0, L * .84, 0x060607); }
   for (const w of [zf, zr]) for (const sg of [-1, 1]) {
     if (!lo) trim.raw(surface(range(0, Math.PI, 16), [.62, .95], (t, k) => { const z = w - (R + .004) * Math.cos(t); return [sg * hwM * k, Math.min(wr + (R + .004) * Math.sin(t), T(uz(z)) - .10), z]; }, { center: [sg * hwM * .8, 60, w] }).a, 0x050506);
-    { const y1 = Math.min(wr + R, T(uz(w)) - .06); trim.box(sg * hwM * .62, (sill + y1) / 2, w, .02, y1 - sill, R * 2, 0x050506); }
+    { const y1 = Math.min(wr + R, T(uz(w)) - .06, T(uz(w - R)) - .07, T(uz(w + R)) - .07); trim.box(sg * hwM * .62, (sill + y1) / 2, w, .02, y1 - sill, R * 2, 0x050506); }
   }
   trim.box(0, sill + .03, (zf + zr) / 2, W * .9, .08, zr - zf - 2 * R, 0x060607);
   const my = T(a) + .10, mz = zu(a) + .42;
