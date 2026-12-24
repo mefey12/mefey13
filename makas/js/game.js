@@ -11,9 +11,9 @@ const tr = (n) => Math.round(n).toLocaleString('tr-TR');
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 
 /* ================= Kayıt ================= */
-const DEF = { cash: 1500, owned: ['serce'], car: 'serce', renk: {}, up: {}, done: {}, best: {}, sel: { mod: 'sonsuz', map: 'otoyol', time: 'gunduz', wx: 'acik' }, set: { tier: 'oto', vol: .8, assist: 1, yon: '', cev: 1, sag: false, manual: false, dens: 1, cam: 0, gaz: false, sinirsiz: false } };
+const DEF = { cash: 1500, owned: ['serce'], car: 'serce', renk: {}, up: {}, done: {}, best: {}, sel: { mod: 'sonsuz', map: 'otoyol', time: 'gunduz', wx: 'acik' }, set: { tier: 'oto', vol: .8, assist: 0, yon: '', cev: 1, sag: false, manual: false, dens: 1, cam: 0, gaz: false, sinirsiz: false } };
 let save = structuredClone(DEF);
-try { const s = JSON.parse(localStorage.getItem('makas1') || 'null'); if (s) save = { ...save, ...s, set: { ...save.set, ...s.set }, sel: { ...save.sel, ...s.sel } }; } catch { save = structuredClone(DEF); }
+try { const s = JSON.parse(localStorage.getItem('makas1') || 'null'); if (s) save = { ...save, ...s, set: { ...save.set, ...s.set }, sel: { ...save.sel, ...s.sel } }; if (s && !s.v5) save.set.assist = 0; save.v5 = 1; } catch { save = structuredClone(DEF); }
 if (save.set.tilt) { save.set.yon = 'egim'; } delete save.set.tilt;
 const param = () => save.set.sinirsiz ? Infinity : save.cash, ode = (n) => { if (!save.set.sinirsiz) save.cash -= n; };
 const store = () => { try { localStorage.setItem('makas1', JSON.stringify(save)); } catch (e) { console.warn('Kayıt yazılamadı', e); } };
@@ -280,10 +280,11 @@ function phys(dt) {
   if (P.v > .4 || P.brk < .1) ax -= (P.brk * bmax + inp.hb * 4.5) * Math.sign(P.v || 1) * (av > .1 ? 1 : 0); else if (P.brk > .3 && P.thr < .2 && !dead) ax = P.v > -6 ? -2.5 : 0;
   const pv = P.v; P.v += ax * dt; if (pv > 0 && P.v < 0 && P.brk < .3) P.v = 0; P.ax = damp(P.ax, (P.v - pv) / dt, 9, dt);
   // Yanal
-  const as = save.set.assist, aMax = mu * G * .82 * ag * (1 - .35 * P.brk * (as > .9 ? .3 : 1)), k1 = as > .9 ? 3.6 : as > .4 ? .8 : 0, kc = as > .9 ? 1 : as > .4 ? .72 : 0;
+  // Pahalı araç daha çevik; yüksek hızda yanal güç artar ki şerit değiştirme uzamasın
+  const as = save.set.assist, cvk = (1 + .55 * Math.sqrt(spec.fiyat / 260000)) * (1 + .7 * clamp((av - 40) / 90)), aMax = mu * G * .82 * ag * cvk * (1 - .35 * P.brk * (as > .9 ? .3 : 1)), k1 = as > .9 ? 3.6 : as > .4 ? 2 : 1.2, kc = as > .9 ? 1 : as > .4 ? .6 : 0;
   const yMax = Math.min(aMax / Math.max(av, 5), av / 2.7 * (.4 + .15 * ag)), hb = inp.hb && av > 8 ? 1.7 : 1;
-  let yaw = P.steer * yMax * (as > .9 ? .98 : .85) * hb * Math.sign(P.v || 1); const yc = -fr.k * P.v * kc; let want = yaw + yc; const lim = aMax * (inp.hb ? .8 : 1) / Math.max(av, 5), sl = Math.max(0, Math.abs(want) / Math.max(lim, .001) - 1);
-  want = clamp(want, -lim, lim); P.psi += (want + fr.k * P.v - k1 * P.psi) * dt; P.psi = clamp(P.psi, -.75, .75); P.aLat = damp(P.aLat, (want - k1 * P.psi * .5) * P.v, 8, dt);
+  let yaw = P.steer * yMax * (as > .9 ? .98 : .85) * hb * Math.sign(P.v || 1); const yc = -fr.k * P.v * kc; let want = yaw; const viraj = -fr.k * P.v * (1 - kc) * (P.steer * fr.k < 0 ? Math.abs(P.steer) : 0); const lim = aMax * (inp.hb ? .8 : 1) / Math.max(av, 5), sl = Math.max(0, Math.abs(want) / Math.max(lim, .001) - 1);
+  want = clamp(want, -lim, lim) + yc + viraj; P.psi += (want + fr.k * P.v - k1 * P.psi) * dt; P.psi = clamp(P.psi, -.75, .75); P.aLat = damp(P.aLat, (want - k1 * P.psi * .5) * P.v, 8, dt);
   P.slip = damp(P.slip, clamp(sl * 1.3 + (inp.hb && av > 5 ? .8 : 0) + (P.brk > .9 && av > 9 ? .28 : 0) + (F / spec.kg > mu * G * (.44 + awd * .48) && P.thr > .8 && av < 22 ? .5 : 0)), 9, dt);
   P.slide = damp(P.slide, (inp.hb && av > 8 ? P.steer * .30 : P.steer * sl * .14), 4, dt);
   P.d += P.v * Math.sin(P.psi) * dt + P.slide * av * -.05 * dt; P.s += P.v * Math.cos(P.psi) / (1 + fr.k * P.d) * dt; P.roll += P.v * dt;
